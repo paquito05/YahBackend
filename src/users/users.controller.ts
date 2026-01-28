@@ -14,7 +14,7 @@ import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
 
-@ApiBearerAuth('access-token')
+// @ApiBearerAuth('access-token')
 // @UseGuards(JwtAuthGuard)
 @ApiTags('Users')
 @Controller('users')
