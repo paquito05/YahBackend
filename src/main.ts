@@ -8,6 +8,11 @@ import { AllExceptionsFilter } from './common/filters/http-exception.filter';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.enableCors({
+    origin: ['http://localhost:3000', 'http://18.188.142.122:3000'],
+    credentials: true,
+  });
+
   // 🔒 Validaciones globales
   app.useGlobalPipes(
     new ValidationPipe({
