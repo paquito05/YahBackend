@@ -10,8 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
 import { CompaniesService } from './companies.service';
-import { CreateCompanyDto } from './dto/create-company.dto';
-import { UpdateCompanyDto } from './dto/update-company.dto';
+import { UpdateCompanyDto,CreateCompanyDto } from './dto';
 
 @ApiTags('Companies')
 @Controller('companies')
@@ -36,7 +35,7 @@ export class CompaniesController {
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.companiesService.findOne(id);
   }
-
+  
   @Patch(':id')
   @ApiOperation({ summary: 'Actualizar empresa' })
   @ApiBody({ type: UpdateCompanyDto })

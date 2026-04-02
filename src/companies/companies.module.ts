@@ -9,4 +9,5 @@ import { Company } from './entities/company.entity';
   controllers: [CompaniesController],
   providers: [CompaniesService],
 })
+
 export class CompaniesModule {}
