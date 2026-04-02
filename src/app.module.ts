@@ -14,6 +14,7 @@ import { MenuPermissionsModule } from './menu-permissions/menu-permissions.modul
 import { MenusModule } from './menus/menus.module';
 import { PasswordResetsModule } from './password-resets/password-resets.module';
 import { AuthModule } from './auth/auth.module';
+import { ProductsModule } from './products/products.module';
 import jwtConfig from './config/jwt.config';
 
 @Module({
@@ -40,6 +41,7 @@ import jwtConfig from './config/jwt.config';
     SessionsModule,
     PasswordResetsModule,
     AuthModule,
+    ProductsModule,
   ],
 })
 export class AppModule {}
