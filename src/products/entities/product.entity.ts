@@ -1,38 +1,71 @@
-import { Entity, Column, PrimaryGeneratedColumn, Decimal128 } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  ManyToOne,
+  OneToMany,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
+import { Category } from '../../category/entities/category.entity';
+import { ProductVariant } from './product-variant.entity';
+import { ProductImage } from './product-image.entity';
+import { Company } from '../../companies/entities/company.entity';
 
-@Entity('product')
+@Entity('products')
 export class Product {
-
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({name:'product_name'})
+  @Column()
   name: string;
 
-  @Column({name:'product_price'})
+  @Column({ unique: true })
+  slug: string;
+
+  @Column('text')
+  description: string;
+
+  @Column({ name: 'short_description', nullable: true })
+  shortDescription: string;
+
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
+  @Column({ name: 'is_featured', default: false })
+  isFeatured: boolean;
+
+  // Precio base (si no hay variantes)
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
   price: number;
 
-  @Column({name:'product_description'})
-  description: string;
-  
-  @Column({name:'product_discount',nullable: true,type:'decimal'})
-  discount?: number;
+  // Stock general (si no hay variantes)
+  @Column({ default: 0 })
+  stock: number;
 
-  @Column({name:'product_photo'})
-  photo: string;
-  
-  @Column({name:'product_subCategory'})
-  subCategory: string;
+  // Relación con categoría
+  @ManyToOne(() => Category, (category) => category.products)
+  category: Category;
 
-  @Column({name:'product_color'})
-  color: string;
+  // Relación con company (IMPORTANTE para futuro multi-company)
+  @ManyToOne(() => Company, (company) => company.products)
+  company: Company;
 
-  @Column({name:'product_amount'})
-  amount: number;
+  // Variantes (color, talla, etc.)
+  @OneToMany(() => ProductVariant, (variant) => variant.product, {
+    cascade: true,
+  })
+  variants: ProductVariant[];
 
-  @Column({name:'product_attributes'})
-  attributes: string;
+  // Imágenes
+  @OneToMany(() => ProductImage, (image) => image.product, {
+    cascade: true,
+  })
+  images: ProductImage[];
 
-  @Column({name:'product_care',nullable:true})
-  care?: string;
+  @CreateDateColumn({ name: 'created_at' })
+  createdAt: Date;
+
+  @UpdateDateColumn({ name: 'updated_at' })
+  updatedAt: Date;
 }

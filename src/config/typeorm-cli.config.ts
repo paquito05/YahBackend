@@ -12,6 +12,9 @@ import { Menu } from '../menus/entities/menu.entity';
 import { MenuPermission } from '../menu-permissions/entities/menu-permission.entity';
 import { Session } from '../sessions/entities/session.entity';
 import { PasswordReset } from '../password-resets/entities/password-reset.entity';
+import { ProductImage } from '../products/entities/product-image.entity';
+import { ProductVariant } from '../products/entities/product-variant.entity';
+import { Category } from '../category/entities/category.entity';
 import { Product } from '../products/entities/product.entity';
 
 config();
@@ -36,7 +39,10 @@ export default new DataSource({
     MenuPermission,
     Session,
     PasswordReset,
-    Product
+    Category,
+    ProductImage,
+    ProductVariant,
+    Product,
   ],
 
   migrations: ['src/migrations/*.ts'],

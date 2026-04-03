@@ -1,3 +1,4 @@
+import { Product } from '../../products/entities/product.entity';
 import { Membership } from '../../memberships/entities/membership.entity';
 import {
   Entity,
@@ -33,4 +34,7 @@ export class Company {
 
   @OneToMany(() => Membership, (m) => m.company)
   memberships: Membership[];
+
+  @OneToMany(() => Product, (product) => product.company)
+  products: Product[];
 }

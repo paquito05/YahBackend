@@ -19,7 +19,7 @@ export class MenusService {
 
   findAll() {
     return this.repo.find({
-      relations: ['children'],
+      // relations: ['children'],
       order: { order: 'ASC' },
     });
   }

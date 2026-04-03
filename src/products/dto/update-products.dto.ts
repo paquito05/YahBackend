@@ -1,7 +1,4 @@
-import {CreateProducts} from './create-products.dto'
-import { PartialType } from "@nestjs/swagger";
+import { CreateProductDto } from './create-products.dto';
+import { PartialType } from '@nestjs/swagger';
 
-export class updateProducts extends PartialType(CreateProducts){
-
-    
-}
+export class updateProducts extends PartialType(CreateProductDto) {}

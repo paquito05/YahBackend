@@ -1,49 +1,123 @@
-import {  Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
-import { Product } from './entities/product.entity'
-import { CreateProducts } from './dto/create-products.dto'
+import { Product } from './entities/product.entity';
+import { CreateProductDto } from './dto/create-products.dto';
 import { updateProducts } from './dto/update-products.dto';
+import { Category } from '../category/entities/category.entity';
+import { Company } from '../companies/entities/company.entity';
+import { ProductVariant } from './entities/product-variant.entity';
+import { ProductImage } from './entities/product-image.entity';
 
 @Injectable()
 export class ProductsService {
+  constructor(
+    @InjectRepository(Product)
+    private readonly productRepository: Repository<Product>,
+    @InjectRepository(Category)
+    private readonly categoryRepository: Repository<Category>,
+    @InjectRepository(Company)
+    private readonly companyRepository: Repository<Company>,
+    @InjectRepository(ProductVariant)
+    private readonly variantRepository: Repository<ProductVariant>,
+    @InjectRepository(ProductImage)
+    private readonly imageRepository: Repository<ProductImage>,
+  ) {}
 
-    constructor(
-        @InjectRepository(Product)
-        private readonly productRepo: Repository<Product>
-    ) { }
+  findAll() {
+    return this.productRepository.find({
+      relations: ['variants', 'images', 'category', 'company'],
+    });
+  }
 
-    findAll() {
-        return this.productRepo.find();
+  findAllByCompany(companyId: number) {
+    return this.productRepository.find({
+      where: { company: { id: companyId } },
+      relations: ['variants', 'images', 'category'],
+    });
+  }
+
+  async create(createProductDto: CreateProductDto) {
+    const { categoryId, companyId, variants, images, ...productData } =
+      createProductDto;
+
+    // Validar categoría
+    const category = await this.categoryRepository.findOneBy({
+      id: categoryId,
+    });
+
+    if (!category) {
+      throw new NotFoundException('Categoría no encontrada');
     }
 
-    async create(dto: CreateProducts) {
-        try{
-            const product = this.productRepo.create(dto);
-            return this.productRepo.save(product);
-        }catch(error){
-            console.log(`Ocurrio un error ${error}`)
-        }
+    // Validar empresa
+    const company = await this.companyRepository.findOneBy({
+      id: companyId,
+    });
+
+    if (!company) {
+      throw new NotFoundException('Empresa no encontrada');
     }
 
-    async findByOne(id: number) {
-        const products = this.productRepo.findOne({ where: { id } });
-        if (!products) throw new NotFoundException('No se encontro el producto');
-        return products;
+    // Crear producto base
+    const product = this.productRepository.create({
+      ...productData,
+      category,
+      company,
+    });
+
+    // Guardar primero para obtener ID
+    await this.productRepository.save(product);
+
+    // Crear variantes (si existen)
+    if (variants?.length) {
+      const variantEntities = variants.map((variant) =>
+        this.variantRepository.create({
+          ...variant,
+          product,
+        }),
+      );
+
+      await this.variantRepository.save(variantEntities);
     }
 
-    async update(id: number, dto: updateProducts) {
+    // Crear imágenes
+    if (images?.length) {
+      const imageEntities = images.map((image) =>
+        this.imageRepository.create({
+          ...image,
+          product,
+        }),
+      );
 
-        const product = await this.findByOne(id)
-        Object.assign(product, dto)
-       return this.productRepo.save(product)
-        
+      await this.imageRepository.save(imageEntities);
     }
 
-    async remove(id:number){
-       const product = await this.findByOne(id)
-       if(!product) throw new NotFoundException('No se encontro el producto')
-       return this.productRepo.remove(product)
-    }
+    return await this.productRepository.findOne({
+      where: { id: product.id },
+      relations: ['variants', 'images', 'category', 'company'],
+    });
+  }
 
+  async findByOne(id: number) {
+    const products = this.productRepository.findOne({ where: { id: id } });
+    if (!products) throw new NotFoundException('No se encontro el producto');
+    return products;
+  }
+
+  async update(id: number, dto: updateProducts) {
+    const product = await this.findByOne(id);
+    Object.assign(product, dto);
+    return this.productRepository.save(product);
+  }
+
+  async remove(id: number) {
+    const product = await this.findByOne(id);
+    if (!product) throw new NotFoundException('No se encontro el producto');
+    return this.productRepository.remove(product);
+  }
 }

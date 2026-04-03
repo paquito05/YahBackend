@@ -16,6 +16,7 @@ import { PasswordResetsModule } from './password-resets/password-resets.module';
 import { AuthModule } from './auth/auth.module';
 import { ProductsModule } from './products/products.module';
 import jwtConfig from './config/jwt.config';
+import { CategoryModule } from './category/category.module';
 
 @Module({
   imports: [
@@ -42,6 +43,7 @@ import jwtConfig from './config/jwt.config';
     PasswordResetsModule,
     AuthModule,
     ProductsModule,
+    CategoryModule,
   ],
 })
 export class AppModule {}
