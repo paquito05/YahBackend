@@ -2,21 +2,23 @@ import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { typeOrmConfig } from './config/typeorm.config';
-import { UsersModule } from './users/users.module';
-import { CompaniesModule } from './companies/companies.module';
-import { MembershipsModule } from './memberships/memberships.module';
-import { RolesModule } from './roles/roles.module';
-import { PermissionsModule } from './permissions/permissions.module';
-import { RolePermissionsModule } from './role-permissions/role-permissions.module';
-import { SessionsModule } from './sessions/sessions.module';
-import { MembershipRolesModule } from './membership-roles/membership-roles.module';
-import { MenuPermissionsModule } from './menu-permissions/menu-permissions.module';
-import { MenusModule } from './menus/menus.module';
-import { PasswordResetsModule } from './password-resets/password-resets.module';
-import { AuthModule } from './auth/auth.module';
-import { ProductsModule } from './products/products.module';
+import { UsersModule } from './modules/access-control/users/users.module';
+import { CompaniesModule } from './modules/tenant/companies/companies.module';
+import { RolesModule } from './modules/access-control/roles/roles.module';
+import { PermissionsModule } from './modules/access-control/permissions/permissions.module';
+import { SessionsModule } from './modules/access-control/sessions/sessions.module';
+import { MenusModule } from './modules/navigation/menus/menus.module';
+import { PasswordResetsModule } from './modules/access-control/password-resets/password-resets.module';
+import { AuthModule } from './modules/access-control/auth/auth.module';
+import { ProductsModule } from './modules/catalog/products/products.module';
 import jwtConfig from './config/jwt.config';
-import { CategoryModule } from './category/category.module';
+import { CategoryModule } from './modules/catalog/category/category.module';
+import { SubcategoryModule } from './modules/catalog/subcategory/subcategory.module';
+import { TablesModule } from './modules/tables/tables.module';
+import { CashierModule } from './modules/cashier/cashier.module';
+import { SalesModule } from './modules/sales/sales.module';
+import { ReportsModule } from './modules/reports/reports.module';
+import { BillingModule } from './modules/billing/billing.module';
 
 @Module({
   imports: [
@@ -32,18 +34,20 @@ import { CategoryModule } from './category/category.module';
 
     UsersModule,
     CompaniesModule,
-    MembershipsModule,
     RolesModule,
     PermissionsModule,
-    MembershipRolesModule,
-    RolePermissionsModule,
-    MenuPermissionsModule,
     MenusModule,
     SessionsModule,
     PasswordResetsModule,
     AuthModule,
     ProductsModule,
     CategoryModule,
+    SubcategoryModule,
+    TablesModule,
+    CashierModule,
+    SalesModule,
+    ReportsModule,
+    BillingModule,
   ],
 })
 export class AppModule {}

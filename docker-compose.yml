@@ -11,6 +11,7 @@ services:
       POSTGRES_DB: auth_platform
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      TZ: America/Lima
     volumes:
       - postgres_data:/var/lib/postgresql/data
 

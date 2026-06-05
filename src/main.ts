@@ -9,10 +9,15 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.enableCors({
-    origin: ['http://localhost:4200', 'http://18.188.142.122:3000','http://localhost:3000'],
+    origin: [
+      'http://localhost:4200',
+      'http://18.188.142.122:3000',
+      'http://localhost:3000',
+      'http://localhost:52211',
+    ],
     credentials: true,
   });
-    
+
   // 🔒 Validaciones globales
   app.useGlobalPipes(
     new ValidationPipe({
@@ -22,7 +27,7 @@ async function bootstrap() {
     }),
   );
 
-  // 📘 Swagger config
+  // Swagger config
   const config = new DocumentBuilder()
     .setTitle('Yah API')
     .setDescription('Backend SaaS multiempresa')
@@ -37,7 +42,7 @@ async function bootstrap() {
       'access-token',
     )
     .build();
-    
+
   app.useGlobalInterceptors(new ResponseInterceptor());
   app.useGlobalFilters(new AllExceptionsFilter());
 

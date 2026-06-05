@@ -1,0 +1,58 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { OrderDetail } from '../entities/order-detail.entity';
+import { CreateOrderDetailDto } from '../dto/create-order-detail.dto';
+import { UpdateOrderDetailDto } from '../dto/update-order-detail.dto';
+
+@Injectable()
+export class OrderDetailService {
+  constructor(
+    @InjectRepository(OrderDetail)
+    private readonly orderDetailRepo: Repository<OrderDetail>,
+  ) {}
+
+  async create(dto: CreateOrderDetailDto) {
+    const detail = this.orderDetailRepo.create({
+      order: { id: dto.orderId },
+      product: { id: dto.productId },
+      quantity: dto.quantity ?? 1,
+      unitPrice: dto.unitPrice ?? 0,
+      state: dto.state,
+      subtotal: dto.subtotal ?? (dto.quantity ?? 1) * (dto.unitPrice ?? 0),
+    });
+    return this.orderDetailRepo.save(detail);
+  }
+
+  findAll() {
+    return this.orderDetailRepo.find({ relations: ['order', 'product'] });
+  }
+
+  findByOrder(orderId: number) {
+    return this.orderDetailRepo.find({
+      where: { order: { id: orderId } },
+      relations: ['order', 'product'],
+    });
+  }
+
+  async findOne(id: number) {
+    const detail = await this.orderDetailRepo.findOne({
+      where: { id },
+      relations: ['order', 'product'],
+    });
+    if (!detail)
+      throw new NotFoundException(`Detalle con id ${id} no encontrado`);
+    return detail;
+  }
+
+  async update(id: number, dto: UpdateOrderDetailDto) {
+    const detail = await this.findOne(id);
+    Object.assign(detail, dto);
+    return this.orderDetailRepo.save(detail);
+  }
+
+  async remove(id: number) {
+    const detail = await this.findOne(id);
+    return this.orderDetailRepo.remove(detail);
+  }
+}
