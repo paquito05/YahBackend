@@ -3,19 +3,23 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Order } from './entities/order.entity';
 import { OrderDetail } from './entities/order-detail.entity';
 import { Payment } from './entities/payment.entity';
+import { Document } from './entities/document.entity';
+import { WhatsappLog } from './entities/whatsapp-log.entity';
 import { OrderService } from './services/order.service';
 import { OrderDetailService } from './services/order-detail.service';
 import { PaymentService } from './services/payment.service';
 import { OrderController } from './controllers/order.controller';
 import { OrderDetailController } from './controllers/order-detail.controller';
 import { PaymentController } from './controllers/payment.controller';
+import { WhatsappController } from './controllers/whatsapp.controller';
+import { WhatsappService } from './services/whatsapp.service';
 
 import { Table } from '../tables/entities/table.entity';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderDetail, Payment, Table])],
-  controllers: [OrderController, OrderDetailController, PaymentController],
-  providers: [OrderService, OrderDetailService, PaymentService],
-  exports: [OrderService, OrderDetailService, PaymentService],
+  imports: [TypeOrmModule.forFeature([Order, OrderDetail, Payment, Table, Document, WhatsappLog])],
+  controllers: [OrderController, OrderDetailController, PaymentController, WhatsappController],
+  providers: [OrderService, OrderDetailService, PaymentService, WhatsappService],
+  exports: [OrderService, OrderDetailService, PaymentService, WhatsappService],
 })
 export class SalesModule {}

@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean, IsInt, IsOptional } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString } from 'class-validator';
 
 export class CreateMembershipDto {
   @ApiProperty({ example: 1, description: 'ID del usuario' })
@@ -18,4 +18,13 @@ export class CreateMembershipDto {
   @IsOptional()
   @IsBoolean()
   isOwner?: boolean;
+
+  @ApiProperty({
+    example: 'ACTIVE',
+    description: 'Estado de la membresía',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  status?: 'ACTIVE' | 'INACTIVE';
 }

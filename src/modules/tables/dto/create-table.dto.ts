@@ -13,4 +13,7 @@ export class CreateTableDto {
 
   @IsBoolean()
   isActive: boolean;
+
+  @IsNumber()
+  companyId: number;
 }

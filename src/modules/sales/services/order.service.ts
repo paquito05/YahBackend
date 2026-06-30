@@ -23,9 +23,11 @@ export class OrderService {
   async create(dto: CreateFrontOrderDto) {
     const order = this.orderRepo.create({
       table: dto.tableId ? { id: dto.tableId } : undefined,
+      company: dto.companyId ? { id: dto.companyId } : undefined,
       user: dto.userId ? { id: dto.userId } : undefined,
       client: dto.clientId ? { id: dto.clientId } : undefined,
-      state: dto.state ?? 'PENDIENTE',
+      clientName: dto.clientName,
+      state: dto.state ?? 'ABIERTO',
       type: dto.type,
       total: dto.total,
     });
@@ -44,12 +46,14 @@ export class OrderService {
       await this.orderDetailRepo.save(orderDetail);
     }
 
-    const table = await this.TableRepo.findOne({
-      where: { id: dto.tableId },
-    });
+    if (dto.tableId) {
+      const table = await this.TableRepo.findOne({
+        where: { id: dto.tableId },
+      });
 
-    Object.assign(table, { state: 'occupied' });
-    await this.TableRepo.save(table);
+      Object.assign(table, { state: 'occupied' });
+      await this.TableRepo.save(table);
+    }
 
     return { message: 'Orden Creada Correctamente' };
   }
@@ -60,14 +64,14 @@ export class OrderService {
     });
   }
 
-  async findOrderCocina(state: string) {
+  async findOrderCocina(state: string, companyId?: number) {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
 
-    return this.orderRepo
+    const query = this.orderRepo
       .createQueryBuilder('order')
       .leftJoinAndSelect('order.table', 'table')
       .leftJoinAndSelect('order.client', 'client')
@@ -83,18 +87,59 @@ export class OrderService {
         },
       )
       .leftJoinAndSelect('orderDetails.product', 'product')
-      .orderBy('order.fecha', 'ASC')
-      .getMany();
+      .orderBy('order.fecha', 'ASC');
+
+    if (companyId) {
+      query.andWhere('order.company = :companyId', { companyId });
+    }
+    
+    console.log(query.getSql());
+
+    return query.getMany();
   }
 
-  async getCountWithState() {
+  async findHistory(companyId?: number, startDate?: string, endDate?: string) {
+    const query = this.orderRepo
+      .createQueryBuilder('order')
+      .leftJoinAndSelect('order.table', 'table')
+      .leftJoinAndSelect('order.user', 'user')
+      .leftJoinAndSelect('order.client', 'client')
+      .leftJoinAndSelect('order.orderDetails', 'orderDetails')
+      .leftJoinAndSelect('orderDetails.product', 'product')
+      .leftJoinAndSelect('order.payments', 'payments')
+      .leftJoinAndSelect('order.documents', 'documents')
+      .orderBy('order.fecha', 'DESC');
+
+    if (companyId) {
+      query.andWhere('order.company = :companyId', { companyId });
+    }
+
+    if (startDate && endDate) {
+      const start = new Date(startDate);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(endDate);
+      end.setHours(23, 59, 59, 999);
+      query.andWhere('order.fecha BETWEEN :start AND :end', { start, end });
+    } else {
+      // Default to today
+      const start = new Date();
+      start.setHours(0, 0, 0, 0);
+      const end = new Date();
+      end.setHours(23, 59, 59, 999);
+      query.andWhere('order.fecha BETWEEN :start AND :end', { start, end });
+    }
+
+    return query.getMany();
+  }
+
+  async getCountWithState(companyId?: number) {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
 
     const endOfToday = new Date();
     endOfToday.setHours(23, 59, 59, 999);
 
-    return this.orderRepo
+    const query = this.orderRepo
       .createQueryBuilder('order')
       .leftJoin('order.orderDetails', 'orderDetails')
       .select('orderDetails.state', 'state')
@@ -102,9 +147,13 @@ export class OrderService {
       .where('orderDetails.created_at BETWEEN :start AND :end', {
         start: startOfToday,
         end: endOfToday,
-      })
-      .groupBy('orderDetails.state')
-      .getRawMany();
+      });
+
+    if (companyId) {
+      query.andWhere('order.company = :companyId', { companyId });
+    }
+
+    return query.groupBy('orderDetails.state').getRawMany();
   }
 
   async findOne(id: number) {

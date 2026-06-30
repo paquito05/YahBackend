@@ -35,8 +35,17 @@ export class TablesService {
   }
 
   async create(createProductDto: CreateTableDto) {
-    const table = this.tableRepository.create(createProductDto);
-    return await this.tableRepository.save(table);
+    try {
+      const { companyId, ...rest } = createProductDto;
+      const table = this.tableRepository.create({
+        ...rest,
+        company: { id: companyId },
+      });
+      return await this.tableRepository.save(table);
+    } catch (error) {
+      console.error('Error creating table:', error);
+      throw new InternalServerErrorException(error.message || 'Error creating table');
+    }
   }
 
   async findByOne(id: number) {

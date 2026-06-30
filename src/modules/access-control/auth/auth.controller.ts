@@ -15,4 +15,25 @@ export class AuthController {
   async login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
   }
+
+  @Post('verify-credentials')
+  @ApiOperation({ summary: 'Verify Credentials and return companies' })
+  @ApiBody({ type: LoginDto })
+  async verifyCredentials(@Body() dto: LoginDto) {
+    return this.auth.verifyCredentials(dto);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Post('switch-workspace')
+  @ApiOperation({ summary: 'Switch workspace and return new token' })
+  @ApiBody({ schema: { type: 'object', properties: { companyId: { type: 'number' } } } })
+  async switchWorkspace(@Req() req, @Body('companyId') companyId: number) {
+    return this.auth.switchWorkspace(req.user.sub, companyId);
+  }
+  @UseGuards(JwtAuthGuard)
+  @Get('my-companies')
+  @ApiOperation({ summary: 'Get available companies for the logged in user' })
+  async myCompanies(@Req() req) {
+    return this.auth.getMyCompanies(req.user.sub);
+  }
 }

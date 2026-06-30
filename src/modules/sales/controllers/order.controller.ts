@@ -45,15 +45,39 @@ export class OrderController {
     required: false,
     description: 'Filtrar por estado del pedido',
   })
-  findOrderCocina(@Query('state') state?: string) {
+  findOrderCocina(
+    @Query('state') state?: string,
+    @Query('companyId') companyId?: string,
+  ) {
+    if (state && companyId)
+      return this.orderService.findOrderCocina(state, Number(companyId));
     if (state) return this.orderService.findOrderCocina(state);
     return this.orderService.findAll();
   }
 
   @Get('counts')
   @ApiOperation({ summary: 'Obtener el conteo de pedidos por estado' })
-  getCountWithState() {
-    return this.orderService.getCountWithState();
+  getCountWithState(@Query('companyId') companyId?: string) {
+    return this.orderService.getCountWithState(
+      companyId ? Number(companyId) : undefined,
+    );
+  }
+
+  @Get('history')
+  @ApiOperation({ summary: 'Obtener historial de pedidos filtrado por fecha' })
+  @ApiQuery({ name: 'companyId', required: false })
+  @ApiQuery({ name: 'startDate', required: false, description: 'Formato YYYY-MM-DD' })
+  @ApiQuery({ name: 'endDate', required: false, description: 'Formato YYYY-MM-DD' })
+  findHistory(
+    @Query('companyId') companyId?: string,
+    @Query('startDate') startDate?: string,
+    @Query('endDate') endDate?: string,
+  ) {
+    return this.orderService.findHistory(
+      companyId ? Number(companyId) : undefined,
+      startDate,
+      endDate
+    );
   }
 
   @Get(':id')

@@ -14,11 +14,16 @@ import { OrderDetail } from './order-detail.entity';
 import { Payment } from './payment.entity';
 import { Invoice } from '../../billing/entities/invoice.entity';
 import { Client } from '../../billing/entities/client.entity';
+import { Company } from '../../tenant/companies/entities/company.entity';
+import { Document } from './document.entity';
 
 @Entity('order')
 export class Order {
   @PrimaryGeneratedColumn()
   id: number;
+
+  @ManyToOne(() => Company, (company) => company.orders, { nullable: true })
+  company: Company;
 
   @ManyToOne(() => Table, (table) => table.orders, { nullable: true })
   table: Table;
@@ -35,6 +40,9 @@ export class Order {
     enum: ['ABIERTO', 'PAGADO', 'CANCELADO'],
   })
   state: string;
+
+  @Column({ nullable: true })
+  clientName: string;
 
   @Column({
     name: 'fecha',
@@ -67,4 +75,7 @@ export class Order {
 
   @OneToOne(() => Invoice, (invoice) => invoice.order)
   invoice: Invoice;
+
+  @OneToMany(() => Document, (document) => document.order)
+  documents: Document[];
 }

@@ -9,5 +9,6 @@ import { Membership } from './entities/membership.entity';
   imports: [TypeOrmModule.forFeature([Company, Membership])],
   controllers: [CompaniesController],
   providers: [CompaniesService],
+  exports: [CompaniesService],
 })
 export class CompaniesModule {}

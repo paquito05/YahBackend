@@ -17,4 +17,24 @@ export class CreateCompanyDto {
   @IsOptional()
   @IsString()
   documentNumber?: string;
+
+  @ApiProperty({example: 'Calle Miraflores 123',required: false,})
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @ApiProperty({example: '987654321',required: false,})
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @ApiProperty({example: 'correo@empresa.com',required: false,})
+  @IsOptional()
+  @IsString()
+  email?: string;
+
+  @ApiProperty({example: 'https://logo.png',required: false,})
+  @IsOptional()
+  @IsString()
+  logoUrl?: string;
 }

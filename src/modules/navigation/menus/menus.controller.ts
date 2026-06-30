@@ -7,6 +7,8 @@ import {
   Patch,
   Delete,
   ParseIntPipe,
+  Request,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { MenusService } from './menus.service';
@@ -14,6 +16,7 @@ import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
 import { CreateMenuPermissionDto } from './dto/create-menu-permission.dto';
 import { UpdateMenuPermissionDto } from './dto/update-menu-permission.dto';
+import { JwtAuthGuard } from '../../access-control/auth/guards/jwt-auth.guard';
 
 @ApiTags('Menus')
 @Controller('menus')
@@ -32,10 +35,11 @@ export class MenusController {
     return this.service.findAll();
   }
 
+  @UseGuards(JwtAuthGuard)
   @Get('company/:companyId')
-  @ApiOperation({ summary: 'Menús por empresa (jerárquicos)' })
-  findByCompany(@Param('companyId', ParseIntPipe) companyId: number) {
-    return this.service.findByCompany(companyId);
+  @ApiOperation({ summary: 'Menús por empresa (jerárquicos y filtrados)' })
+  findByCompany(@Param('companyId', ParseIntPipe) companyId: number, @Request() req) {
+    return this.service.findByCompany(companyId, req.user);
   }
 
   @Get(':id')

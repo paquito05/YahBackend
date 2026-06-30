@@ -7,7 +7,10 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Res,
+  Query,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { PaymentService } from '../services/payment.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -23,6 +26,29 @@ export class PaymentController {
   @ApiBody({ type: CreatePaymentDto })
   create(@Body() dto: CreatePaymentDto) {
     return this.paymentService.create(dto);
+  }
+
+  @Post('document')
+  @ApiOperation({ summary: 'Generar comprobante para un pedido ya pagado' })
+  @ApiBody({ type: CreatePaymentDto })
+  createDocumentOnly(@Body() dto: CreatePaymentDto) {
+    return this.paymentService.createDocumentOnly(dto);
+  }
+
+  @Get('document/:id/pdf')
+  @ApiOperation({ summary: 'Obtener PDF del comprobante' })
+  async getPdf(
+    @Param('id', ParseIntPipe) id: number,
+    @Query('format') format: 'a4' | 'ticket',
+    @Res() res: Response,
+  ) {
+    const buffer = await this.paymentService.generatePdf(id, format);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `inline; filename=comprobante-${id}.pdf`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
   }
 
   @Get()

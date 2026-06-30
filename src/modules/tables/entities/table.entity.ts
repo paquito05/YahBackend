@@ -6,22 +6,24 @@ import {
   OneToMany,
   CreateDateColumn,
   UpdateDateColumn,
+  Unique,
 } from 'typeorm';
 import { Order } from '../../sales/entities/order.entity';
 import { Company } from '../../tenant/companies/entities/company.entity';
 
 @Entity('table')
+@Unique(['number', 'company'])
 export class Table {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ nullable: true, unique: true })
+  @Column({ nullable: true })
   number: string;
 
   @Column({
     name: 'state',
     nullable: true,
-    enum: ['available', 'occupied', 'reserved'],
+    enum: ['available', 'occupied', 'reserved', 'cleaning'],
   })
   state: string;
 

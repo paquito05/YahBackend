@@ -115,8 +115,46 @@ export class ProductsService {
 
   async update(id: number, dto: updateProducts) {
     const product = await this.findByOne(id);
-    Object.assign(product, dto);
-    return this.productRepository.save(product);
+
+    const { categoryId, companyId, variants, images, ...productData } = dto;
+
+    if (categoryId) {
+      const category = await this.categoryRepository.findOneBy({ id: categoryId });
+      if (!category) throw new NotFoundException('Categoría no encontrada');
+      product.category = category;
+    }
+
+    if (companyId) {
+      const company = await this.companyRepository.findOneBy({ id: companyId });
+      if (!company) throw new NotFoundException('Empresa no encontrada');
+      product.company = company;
+    }
+
+    Object.assign(product, productData);
+
+    await this.productRepository.save(product);
+
+    if (variants !== undefined) {
+      await this.variantRepository.delete({ product: { id: product.id } });
+      if (variants.length > 0) {
+        const variantEntities = variants.map(variant =>
+          this.variantRepository.create({ ...variant, product })
+        );
+        await this.variantRepository.save(variantEntities);
+      }
+    }
+
+    if (images !== undefined) {
+      await this.imageRepository.delete({ product: { id: product.id } });
+      if (images.length > 0) {
+        const imageEntities = images.map(image =>
+          this.imageRepository.create({ ...image, product })
+        );
+        await this.imageRepository.save(imageEntities);
+      }
+    }
+
+    return this.findByOne(id);
   }
 
   async remove(id: number) {

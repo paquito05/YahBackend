@@ -12,23 +12,37 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { UseGuards } from '@nestjs/common';
-// import { JwtAuthGuard } from 'src/auth/guards/jwt-auth.guard';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
-// @ApiBearerAuth('access-token')
-// @UseGuards(JwtAuthGuard)
+@ApiBearerAuth('access-token')
+@UseGuards(JwtAuthGuard)
 @ApiTags('Users')
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Post()
-  create(@Body() dto: CreateUserDto) {
-    return this.usersService.create(dto);
+  create(@Body() dto: CreateUserDto, @CurrentUser() user: any) {
+    return this.usersService.create(dto, user);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('profile')
+  getProfile(@CurrentUser() user: any) {
+    // Aquí recibes los datos del payload del token JWT descifrado.
+    // user.sub es tu user.id
+    return this.usersService.findOne(user.sub);
   }
 
   @Get()
   findAll() {
     return this.usersService.findAll();
+  }
+
+  @Get('company')
+  findUserByCompany(@CurrentUser() user: any) {
+    return this.usersService.findUserByCompany(user);
   }
 
   @Get(':id')
@@ -37,8 +51,8 @@ export class UsersController {
   }
 
   @Put(':id')
-  update(@Param('id') id: number, @Body() dto: UpdateUserDto) {
-    return this.usersService.update(+id, dto);
+  update(@Param('id') id: number, @Body() dto: UpdateUserDto, @CurrentUser() user: any) {
+    return this.usersService.update(+id, dto, user);
   }
 
   @Delete(':id')

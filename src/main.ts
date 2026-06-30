@@ -13,7 +13,8 @@ async function bootstrap() {
       'http://localhost:4200',
       'http://18.188.142.122:3000',
       'http://localhost:3000',
-      'http://localhost:52211',
+      'http://localhost:3003',
+      'http://localhost:58715',
     ],
     credentials: true,
   });

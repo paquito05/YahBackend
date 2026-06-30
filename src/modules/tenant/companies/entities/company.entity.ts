@@ -10,6 +10,7 @@ import {
 import { Membership } from './membership.entity';
 import { Category } from '../../../catalog/category/entities/category.entity';
 import { Table } from '../../../tables/entities/table.entity';
+import { Order } from '../../../sales/entities/order.entity';
 
 @Entity('companies')
 export class Company {
@@ -28,6 +29,18 @@ export class Company {
   @Column({ default: 'ACTIVE' })
   status: string;
 
+  @Column({ nullable: true })
+  address: string;
+
+  @Column({ nullable: true })
+  phone: string;
+
+  @Column({ nullable: true })
+  email: string;
+
+  @Column({ name: 'logo_url', nullable: true })
+  logoUrl: string;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
@@ -45,4 +58,7 @@ export class Company {
 
   @OneToMany(() => Table, (table) => table.company)
   tables: Table[];
+
+  @OneToMany(() => Order, (order) => order.company)
+  orders: Order[];
 }

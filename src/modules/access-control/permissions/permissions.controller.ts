@@ -12,6 +12,7 @@ import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { PermissionsService } from './permissions.service';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
 @ApiTags('Permissions')
 @Controller('permissions')
@@ -26,8 +27,8 @@ export class PermissionsController {
 
   @Get()
   @ApiOperation({ summary: 'Listar permisos' })
-  findAll() {
-    return this.permissionsService.findAll();
+  findAll(@CurrentUser() user: any) {
+    return this.permissionsService.findAll(user);
   }
 
   @Get(':id')

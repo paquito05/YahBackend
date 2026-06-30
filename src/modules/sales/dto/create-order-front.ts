@@ -48,6 +48,16 @@ export class CreateFrontOrderDto {
 
   @ApiProperty({
     example: 1,
+    description: 'ID de la empresa',
+    required: false,
+    nullable: true,
+  })
+  @IsNumber()
+  @IsOptional()
+  companyId?: number;
+
+  @ApiProperty({
+    example: 1,
     description: 'ID del usuario',
     required: false,
     nullable: true,
@@ -65,6 +75,15 @@ export class CreateFrontOrderDto {
   @IsOptional()
   @IsNumber()
   clientId?: number;
+
+  @ApiProperty({
+    example: 'Juan Perez',
+    description: 'Nombre del cliente',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  clientName?: string;
 
   @ApiProperty({
     example: 'ABIERTO',

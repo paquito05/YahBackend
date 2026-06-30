@@ -26,6 +26,12 @@ export class CompaniesController {
     return this.companiesService.create(dto);
   }
 
+  @Get('metrics/all')
+  @ApiOperation({ summary: 'Obtener métricas de todas las empresas' })
+  getMetrics() {
+    return this.companiesService.getCompaniesMetrics();
+  }
+
   @Get()
   @ApiOperation({ summary: 'Listar empresas' })
   findAll() {

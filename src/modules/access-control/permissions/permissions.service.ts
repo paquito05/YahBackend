@@ -17,10 +17,19 @@ export class PermissionsService {
     return this.permissionRepository.save(permission);
   }
 
-  async findAll(): Promise<Permission[]> {
-    return this.permissionRepository.find({
-      order: { id: 'ASC' },
-    });
+  async findAll(user?: any): Promise<Permission[]> {
+    const isSuperAdmin = user?.permissions?.includes('system.admin') || user?.roles?.includes('SaaS Super Admin');
+
+    const query = this.permissionRepository.createQueryBuilder('permission');
+
+    if (!isSuperAdmin) {
+      query
+        .where('permission.code NOT LIKE :system', { system: 'system.%' })
+        .andWhere('permission.code NOT LIKE :companies', { companies: 'companies.%' });
+    }
+
+    query.orderBy('permission.id', 'ASC');
+    return query.getMany();
   }
 
   async findOne(id: number): Promise<Permission> {

@@ -14,6 +14,7 @@ import { UsersService } from 'src/modules/access-control/users/users.service';
 import { LoginDto } from './dto/login.dto';
 import { User } from 'src/modules/access-control/users/entities/user.entity';
 import { ConfigService } from '@nestjs/config';
+import { CompaniesService } from '../../tenant/companies/companies.service';
 
 @Injectable()
 export class AuthService {
@@ -23,6 +24,7 @@ export class AuthService {
     @InjectRepository(Session)
     private readonly sessionRepo: Repository<Session>,
     private config: ConfigService,
+    private readonly companiesService: CompaniesService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -33,36 +35,58 @@ export class AuthService {
         throw new UnauthorizedException('Invalid credentials');
       }
 
-      //  Solo para pruebas
       const isValid = dto.password === user.passwordHash;
-      // const isValid = await bcrypt.compare(dto.password, user.passwordHash);
 
       if (!isValid) {
         throw new UnauthorizedException('Invalid credentials');
       }
 
-      // membership en la empresa
-      const membership = user.memberships.find(
+      const isSuperAdmin = user.memberships?.some(
+        (m) =>
+          m.status === 'ACTIVE' &&
+          m.membershipRoles?.some((mr) =>
+            mr.role?.rolePermissions?.some(
+              (rp) =>
+                rp.permission?.code === 'system.impersonate' ||
+                rp.permission?.code === 'system.admin',
+            ),
+          ),
+      );
+
+      let membership = user.memberships.find(
         (m) => m.companyId === dto.companyId && m.status === 'ACTIVE',
       );
 
-      if (!membership) {
+      if (!membership && !isSuperAdmin) {
         throw new ForbiddenException('User has no access to this company');
       }
 
-      // roles
-      const roles = membership.membershipRoles.map((mr) => mr.role);
+      let roles = [];
+      let permissions = [];
 
-      // permissions
-      const permissions = roles.flatMap((role) =>
-        role.rolePermissions.map((rp) => rp.permission.code),
-      );
+      if (!membership && isSuperAdmin) {
+        // Modo Impersonate (Soporte Técnico)
+        membership = {
+          id: 0,
+          companyId: dto.companyId,
+          userId: user.id,
+          status: 'ACTIVE',
+        } as any;
+        roles = [{ name: 'Soporte Técnico (Admin)' }];
+        permissions = ['*']; // El frontend y backend deberían estar preparados para entender '*' o listar todos los permisos si es necesario
+      } else {
+        roles = membership.membershipRoles.map((mr) => mr.role);
+        permissions = roles.flatMap((role) =>
+          role.rolePermissions.map((rp) => rp.permission.code),
+        );
+      }
 
       // GENERAR TOKENS (usa tu método)
       const { accessToken, refreshToken } = this.generateTokens(
         user,
         membership,
         roles,
+        permissions,
       );
 
       // HASHEAR REFRESH TOKEN
@@ -91,6 +115,7 @@ export class AuthService {
         companyId: dto.companyId,
         roles: roles.map((r) => r.name),
         permissions,
+        isSuperAdmin,
       };
     } catch (error) {
       console.error('LOGIN ERROR:', {
@@ -110,13 +135,149 @@ export class AuthService {
     }
   }
 
-  generateTokens(user: User, membership: any, roles: any[]) {
+  async switchWorkspace(userId: number, targetCompanyId: number) {
+    const user = await this.usersService.findByIdWithRelations(userId);
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const isSuperAdmin = user.memberships?.some(
+      (m) =>
+        m.status === 'ACTIVE' &&
+        m.membershipRoles?.some((mr) =>
+          mr.role?.rolePermissions?.some(
+            (rp) => rp.permission?.code === 'system.admin',
+          ),
+        ),
+    );
+
+    let membership = user.memberships?.find(
+      (m) => m.companyId === targetCompanyId && m.status === 'ACTIVE',
+    );
+
+    if (!membership && !isSuperAdmin) {
+      throw new ForbiddenException('User has no access to this company');
+    }
+
+    let roles = [];
+    let permissions = [];
+
+    if (!membership && isSuperAdmin) {
+      // Modo Impersonate (Soporte Técnico)
+      membership = {
+        id: 0,
+        companyId: targetCompanyId,
+        userId: user.id,
+        status: 'ACTIVE',
+      } as any;
+      roles = [{ name: 'Soporte Técnico (Admin)' }];
+      permissions = ['*'];
+    } else {
+      roles = membership.membershipRoles.map((mr) => mr.role);
+      permissions = roles.flatMap((role) =>
+        role.rolePermissions.map((rp) => rp.permission.code),
+      );
+    }
+
+    const { accessToken, refreshToken } = this.generateTokens(
+      user,
+      membership,
+      roles,
+      permissions,
+    );
+
+    const refreshTokenHash = await bcrypt.hash(refreshToken, 10);
+    const expiresAt = await this.getExpirationDate(
+      this.config.get('jwt.refresh.expiresIn'),
+    );
+
+    await this.sessionRepo.save({
+      userId: user.id,
+      companyId: targetCompanyId,
+      refreshTokenHash,
+      expiresAt,
+    });
+
+    return {
+      accessToken,
+      refreshToken,
+      companyId: targetCompanyId,
+      roles: roles.map((r) => r.name),
+      permissions,
+      isSuperAdmin,
+    };
+  }
+
+  async verifyCredentials(dto: LoginDto) {
+    const user = await this.usersService.findByEmail(dto.email);
+    if (!user) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+    const isValid = dto.password === user.passwordHash; // TODO: Use bcrypt
+    if (!isValid) {
+      throw new UnauthorizedException('Invalid credentials');
+    }
+
+    const isSuperAdmin = user.memberships?.some(
+      (m) =>
+        m.status === 'ACTIVE' &&
+        m.membershipRoles?.some((mr) =>
+          mr.role?.rolePermissions?.some(
+            (rp) =>
+              rp.permission?.code === 'system.impersonate' ||
+              rp.permission?.code === 'system.admin',
+          ),
+        ),
+    );
+
+    let companiesToReturn = [];
+
+    if (isSuperAdmin) {
+      // Impersonate mode: Return all active companies
+      const allCompanies = await this.companiesService.findAll();
+      companiesToReturn = allCompanies.map((c) => ({
+        companyId: c.id,
+        companyName: c.name,
+        legalName: c.legalName,
+        status: c.status,
+      }));
+    } else {
+      const activeMemberships =
+        user.memberships?.filter((m) => m.status === 'ACTIVE') || [];
+      if (activeMemberships.length === 0) {
+        throw new ForbiddenException('User has no active companies');
+      }
+      companiesToReturn = activeMemberships.map((m) => ({
+        companyId: m.company?.id,
+        companyName: m.company?.name,
+        legalName: m.company?.legalName,
+        status: m.company?.status,
+      }));
+    }
+
+    return {
+      userId: user.id,
+      email: user.email,
+      name: user.firstName,
+      companies: companiesToReturn,
+      isSuperAdmin,
+    };
+  }
+
+  generateTokens(
+    user: User,
+    membership: any,
+    roles: any[],
+    permissions: string[],
+  ) {
     const payload = {
       sub: user.id,
       email: user.email,
       companyId: membership.companyId,
       membershipId: membership.id,
       roles: roles.map((r) => r.name),
+      permissions: permissions,
     };
 
     const accessToken = this.jwtService.sign(payload);
@@ -141,5 +302,47 @@ export class AuthService {
     }
 
     return now;
+  }
+
+  async getMyCompanies(userId: number) {
+    const user = await this.usersService.findByIdWithRelations(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const isSuperAdmin = user.memberships?.some(
+      (m) =>
+        m.status === 'ACTIVE' &&
+        m.membershipRoles?.some((mr) =>
+          mr.role?.rolePermissions?.some(
+            (rp) => rp.permission?.code === 'system.admin',
+          ),
+        ),
+    );
+
+    let companiesToReturn = [];
+
+    if (isSuperAdmin) {
+      const allCompanies = await this.companiesService.findAll();
+      companiesToReturn = allCompanies
+        .filter((c) => c.status === 'ACTIVE')
+        .map((c) => ({
+          companyId: c.id,
+          companyName: c.name,
+          legalName: c.legalName,
+          status: c.status,
+        }));
+    } else {
+      const activeMemberships =
+        user.memberships?.filter((m) => m.status === 'ACTIVE') || [];
+      companiesToReturn = activeMemberships.map((m) => ({
+        companyId: m.company?.id,
+        companyName: m.company?.name,
+        legalName: m.company?.legalName,
+        status: m.company?.status,
+      }));
+    }
+
+    return companiesToReturn;
   }
 }

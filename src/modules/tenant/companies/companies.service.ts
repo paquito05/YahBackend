@@ -29,6 +29,41 @@ export class CompaniesService {
     return this.companyRepo.find();
   }
 
+  async getCompaniesMetrics() {
+    try {
+      const companies = await this.companyRepo
+        .createQueryBuilder('company')
+        .loadRelationCountAndMap('company.productsCount', 'company.products')
+        .loadRelationCountAndMap('company.tablesCount', 'company.tables')
+        .loadRelationCountAndMap('company.membershipsCount', 'company.memberships')
+        .loadRelationCountAndMap('company.categoriesCount', 'company.categories')
+        .leftJoinAndSelect('company.orders', 'orders', 'orders.state = :state', { state: 'PAGADO' })
+        .leftJoinAndSelect('orders.payments', 'payments')
+        .getMany();
+
+      return companies.map((c: any) => {
+        const paidOrders = c.orders || [];
+        const totalOrders = paidOrders.length;
+        const totalRevenue = paidOrders.reduce((sum, o) => {
+          const orderTotal = o.payments?.reduce((s, p) => s + Number(p.amount), 0) ?? Number(o.total) ?? 0;
+          return sum + orderTotal;
+        }, 0);
+
+        // Eliminamos el arreglo orders de la respuesta final por eficiencia
+        delete c.orders;
+        
+        return {
+          ...c,
+          totalOrders,
+          totalRevenue
+        };
+      });
+    } catch (error) {
+      console.error('Error in getCompaniesMetrics:', error);
+      throw error;
+    }
+  }
+
   async findOne(id: number) {
     const company = await this.companyRepo.findOne({ where: { id } });
     if (!company) throw new NotFoundException('Empresa no encontrada');

@@ -23,6 +23,8 @@ import { Client } from '../modules/billing/entities/client.entity';
 import { Payment } from '../modules/sales/entities/payment.entity';
 import { OrderDetail } from '../modules/sales/entities/order-detail.entity';
 import { Order } from '../modules/sales/entities/order.entity';
+import { Document } from '../modules/sales/entities/document.entity';
+import { WhatsappLog } from '../modules/sales/entities/whatsapp-log.entity';
 import { CashMovement } from '../modules/cashier/entities/cash-movement.entity';
 import { Cash } from '../modules/cashier/entities/cash.entity';
 
@@ -61,6 +63,8 @@ export default new DataSource({
     Payment,
     Client,
     Invoice,
+    Document,
+    WhatsappLog,
   ],
 
   migrations: ['src/migrations/*.ts'],

@@ -1,4 +1,4 @@
-import { IsEmail, IsNumber, IsString } from 'class-validator';
+import { IsEmail, IsNumber, IsString, IsOptional } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class LoginDto {
@@ -11,7 +11,8 @@ export class LoginDto {
   @IsString()
   password: string;
 
-  @ApiProperty({ example: 2 })
+  @ApiProperty({ example: 2, required: false })
+  @IsOptional()
   @IsNumber()
-  companyId: number;
+  companyId?: number;
 }

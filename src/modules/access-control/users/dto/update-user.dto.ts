@@ -33,4 +33,10 @@ export class UpdateUserDto extends PartialType(CreateUserDto) {
     description: 'Teléfono actualizado',
   })
   phone?: string;
+
+  @ApiPropertyOptional({
+    example: false,
+    description: 'Estado activo o inactivo',
+  })
+  isActive?: boolean;
 }

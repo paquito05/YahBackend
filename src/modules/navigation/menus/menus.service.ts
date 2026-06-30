@@ -34,12 +34,50 @@ export class MenusService {
     });
   }
 
-  findByCompany(companyId: number) {
-    return this.repo.find({
+  async findByCompany(companyId: number, user: any) {
+    const menus = await this.repo.find({
       where: { companyId, parentId: IsNull() },
-      relations: ['children'],
+      relations: ['children', 'menuPermissions', 'children.menuPermissions', 'menuPermissions.permission', 'children.menuPermissions.permission'],
       order: { order: 'ASC' },
     });
+
+    // Si es Super Admin impersonating (o tiene el wildcard), ve todo
+    if (user.permissions && user.permissions.includes('*')) {
+      return menus;
+    }
+
+    const userPerms = user.permissions || [];
+
+    // Función recursiva para filtrar menús y submenús
+    const filterMenu = (menu: Menu): Menu | null => {
+      // Filtrar hijos primero
+      if (menu.children && menu.children.length > 0) {
+        menu.children = menu.children
+          .map(filterMenu)
+          .filter(Boolean) as Menu[];
+      }
+
+      // Si tiene permisos requeridos, verificar si el usuario tiene alguno
+      if (menu.menuPermissions && menu.menuPermissions.length > 0) {
+        const requiredPerms = menu.menuPermissions.map((mp) => mp.permission?.code).filter(Boolean);
+        const hasAccess = requiredPerms.some((rp) => userPerms.includes(rp));
+        
+        // Si no tiene acceso y no tiene hijos permitidos, se oculta
+        if (!hasAccess && (!menu.children || menu.children.length === 0)) {
+          return null;
+        }
+      } else {
+        // Si no tiene permisos propios requeridos, pero es un submenu (carpeta)
+        // se oculta si no le quedó ningún hijo
+        if (menu.type === 'submenu' && (!menu.children || menu.children.length === 0)) {
+          return null;
+        }
+      }
+
+      return menu;
+    };
+
+    return menus.map(filterMenu).filter(Boolean);
   }
 
   async findOne(id: number) {

@@ -18,11 +18,37 @@ import { UpdateCashDto } from '../dto/update-cash.dto';
 export class CashController {
   constructor(private readonly cashService: CashService) {}
 
-  @Post()
+  @Get('current')
+  @ApiOperation({ summary: 'Obtener el estado de la caja actual (abierta)' })
+  getCurrentSessionStats() {
+    return this.cashService.getCurrentSessionStats();
+  }
+
+  @Post('current/movement')
+  @ApiOperation({ summary: 'Registrar ingreso o egreso en la caja abierta' })
+  registerMovement(
+    @Body('type') type: 'INGRESO' | 'EGRESO',
+    @Body('monto') monto: number,
+    @Body('descripcion') descripcion: string,
+  ) {
+    return this.cashService.registerMovement(type, monto, descripcion);
+  }
+
+  @Post('open')
   @ApiOperation({ summary: 'Abrir una nueva caja' })
   @ApiBody({ type: CreateCashDto })
   create(@Body() dto: CreateCashDto) {
     return this.cashService.create(dto);
+  }
+
+  @Patch('close')
+  @ApiOperation({ summary: 'Cerrar la caja actual registrando el monto de cierre' })
+  async closeCurrentCash(@Body('montoCierre') montoCierre: number) {
+    const session = await this.cashService.getCurrentSession();
+    if (!session) {
+      throw new Error('No hay caja abierta para cerrar.');
+    }
+    return this.cashService.closeCash(session.id, montoCierre);
   }
 
   @Get()
@@ -46,15 +72,6 @@ export class CashController {
     @Body() dto: UpdateCashDto,
   ) {
     return this.cashService.update(id, dto);
-  }
-
-  @Patch(':id/close')
-  @ApiOperation({ summary: 'Cerrar una caja registrando el monto de cierre' })
-  closeCash(
-    @Param('id', ParseIntPipe) id: number,
-    @Body('montoCierre') montoCierre: number,
-  ) {
-    return this.cashService.closeCash(id, montoCierre);
   }
 
   @Delete(':id')
