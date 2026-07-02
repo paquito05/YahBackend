@@ -16,8 +16,13 @@ import { WhatsappService } from './services/whatsapp.service';
 
 import { Table } from '../tables/entities/table.entity';
 
+import { WebsocketsModule } from '../websockets/websockets.module';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderDetail, Payment, Table, Document, WhatsappLog])],
+  imports: [
+    TypeOrmModule.forFeature([Order, OrderDetail, Payment, Table, Document, WhatsappLog]),
+    WebsocketsModule
+  ],
   controllers: [OrderController, OrderDetailController, PaymentController, WhatsappController],
   providers: [OrderService, OrderDetailService, PaymentService, WhatsappService],
   exports: [OrderService, OrderDetailService, PaymentService, WhatsappService],

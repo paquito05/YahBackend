@@ -26,10 +26,14 @@ export class MenusService {
     return this.repo.save(menu);
   }
 
-  findAll() {
+  findAll(companyId?: number) {
+    const where: any = { parentId: IsNull() };
+    if (companyId) {
+      where.companyId = companyId;
+    }
     return this.repo.find({
-      where: { parentId: IsNull() },
-      relations: ['children'],
+      where,
+      relations: ['children', 'menuPermissions', 'children.menuPermissions', 'menuPermissions.permission', 'children.menuPermissions.permission'],
       order: { order: 'ASC' },
     });
   }

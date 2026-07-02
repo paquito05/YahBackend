@@ -9,6 +9,7 @@ import {
   ParseIntPipe,
   Request,
   UseGuards,
+  Query,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation } from '@nestjs/swagger';
 import { MenusService } from './menus.service';
@@ -30,9 +31,9 @@ export class MenusController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Listar todos los menús' })
-  findAll() {
-    return this.service.findAll();
+  @ApiOperation({ summary: 'Listar todos los menús (con filtro de compañía opcional)' })
+  findAll(@Query('companyId') companyId?: string) {
+    return this.service.findAll(companyId ? parseInt(companyId) : undefined);
   }
 
   @UseGuards(JwtAuthGuard)

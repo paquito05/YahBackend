@@ -4,12 +4,14 @@ import { Repository } from 'typeorm';
 import { OrderDetail } from '../entities/order-detail.entity';
 import { CreateOrderDetailDto } from '../dto/create-order-detail.dto';
 import { UpdateOrderDetailDto } from '../dto/update-order-detail.dto';
+import { EventsGateway } from '../../websockets/events.gateway';
 
 @Injectable()
 export class OrderDetailService {
   constructor(
     @InjectRepository(OrderDetail)
     private readonly orderDetailRepo: Repository<OrderDetail>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   async create(dto: CreateOrderDetailDto) {
@@ -38,7 +40,7 @@ export class OrderDetailService {
   async findOne(id: number) {
     const detail = await this.orderDetailRepo.findOne({
       where: { id },
-      relations: ['order', 'product'],
+      relations: ['order', 'order.company', 'product'],
     });
     if (!detail)
       throw new NotFoundException(`Detalle con id ${id} no encontrado`);
@@ -48,7 +50,13 @@ export class OrderDetailService {
   async update(id: number, dto: UpdateOrderDetailDto) {
     const detail = await this.findOne(id);
     Object.assign(detail, dto);
-    return this.orderDetailRepo.save(detail);
+    const savedDetail = await this.orderDetailRepo.save(detail);
+
+    if (detail.order && detail.order.company) {
+      this.eventsGateway.emitOrderUpdated(detail.order.company.id, { action: 'updateDetail', orderId: detail.order.id });
+    }
+
+    return savedDetail;
   }
 
   async remove(id: number) {

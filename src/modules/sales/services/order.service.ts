@@ -8,6 +8,7 @@ import { CreateFrontOrderDto } from '../dto/create-order-front';
 import { OrderDetail } from '../entities/order-detail.entity';
 import { Table } from 'src/modules/tables/entities/table.entity';
 import { CreateOrderDetailDto } from '../dto/create-order-detail.dto';
+import { EventsGateway } from '../../websockets/events.gateway';
 
 @Injectable()
 export class OrderService {
@@ -18,6 +19,7 @@ export class OrderService {
     private readonly orderDetailRepo: Repository<OrderDetail>,
     @InjectRepository(Table)
     private readonly TableRepo: Repository<Table>,
+    private readonly eventsGateway: EventsGateway,
   ) {}
 
   async create(dto: CreateFrontOrderDto) {
@@ -53,6 +55,10 @@ export class OrderService {
 
       Object.assign(table, { state: 'occupied' });
       await this.TableRepo.save(table);
+    }
+
+    if (dto.companyId) {
+      this.eventsGateway.emitOrderUpdated(dto.companyId, { action: 'create', orderId: orderCreate.id });
     }
 
     return { message: 'Orden Creada Correctamente' };
@@ -115,17 +121,17 @@ export class OrderService {
     }
 
     if (startDate && endDate) {
-      const start = new Date(startDate);
-      start.setHours(0, 0, 0, 0);
-      const end = new Date(endDate);
-      end.setHours(23, 59, 59, 999);
+      const [sYear, sMonth, sDay] = startDate.split('-').map(Number);
+      const start = new Date(sYear, sMonth - 1, sDay, 0, 0, 0, 0);
+      
+      const [eYear, eMonth, eDay] = endDate.split('-').map(Number);
+      const end = new Date(eYear, eMonth - 1, eDay, 23, 59, 59, 999);
       query.andWhere('order.fecha BETWEEN :start AND :end', { start, end });
     } else {
       // Default to today
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      const end = new Date();
-      end.setHours(23, 59, 59, 999);
+      const now = new Date();
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+      const end = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
       query.andWhere('order.fecha BETWEEN :start AND :end', { start, end });
     }
 
@@ -195,7 +201,15 @@ export class OrderService {
       }
     }
 
-    return this.orderDetailRepo.save(orderDetails);
+    const savedDetails = await this.orderDetailRepo.save(orderDetails);
+    
+    // Emit event if company info is available. We can fetch order to get company.
+    const order = await this.findOne(id);
+    if (order && order.company) {
+      this.eventsGateway.emitOrderUpdated(order.company.id, { action: 'updateState', orderId: id });
+    }
+
+    return savedDetails;
   }
 
   async remove(id: number) {
