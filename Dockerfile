@@ -1,5 +1,5 @@
 # Build stage
-FROM node:20 AS builder
+FROM node:20-alpine AS builder
 
 WORKDIR /app
 
@@ -7,7 +7,7 @@ WORKDIR /app
 COPY package*.json ./
 
 # Install dependencies
-RUN npm install
+RUN npm ci
 
 # Copy source code
 COPY . .
@@ -16,7 +16,7 @@ COPY . .
 RUN npm run build
 
 # Production stage
-FROM node:20-slim
+FROM node:20-alpine
 
 WORKDIR /app
 
@@ -29,6 +29,6 @@ RUN npm ci --only=production
 # Copy built files from the builder stage
 COPY --from=builder /app/dist ./dist
 
-# Start the application
+# Start the application directly with Node (ahorra RAM)
 EXPOSE 3000
-CMD ["npm", "run", "start:prod"]
+CMD ["node", "dist/main.js"]
