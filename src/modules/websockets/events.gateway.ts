@@ -9,7 +9,8 @@ import { Server, Socket } from 'socket.io';
 
 @WebSocketGateway({
   cors: {
-    origin: '*',
+    origin: 'http://34.122.143.204', // Pon exactamente lo que sale en tu "Origin" de la captura
+    credentials: true,
   },
 })
 export class EventsGateway {
