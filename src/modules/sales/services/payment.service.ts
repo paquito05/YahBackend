@@ -1,6 +1,6 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { DataSource, Repository } from 'typeorm';
 import { Payment } from '../entities/payment.entity';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
@@ -10,6 +10,7 @@ import { Document } from '../entities/document.entity';
 import { WhatsappLog } from '../entities/whatsapp-log.entity';
 import { generateInvoicePdf } from '../helpers/pdf-generator.helper';
 import { WhatsappService } from './whatsapp.service';
+import { CashService } from '../../cashier/services/cash.service';
 
 @Injectable()
 export class PaymentService {
@@ -25,75 +26,102 @@ export class PaymentService {
     @InjectRepository(WhatsappLog)
     private readonly whatsappLogRepo: Repository<WhatsappLog>,
     private readonly whatsappService: WhatsappService,
+    private readonly dataSource: DataSource,
+    private readonly cashService: CashService,
   ) {}
 
   async create(dto: CreatePaymentDto) {
-    const payment = this.paymentRepo.create({
-      order: { id: dto.orderId },
-      method: dto.method,
-      amount: dto.amount,
-    });
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
 
-    const order = await this.orderRepo.findOne({
-      relations: ['table', 'company'],
-      where: { id: dto.orderId },
-    });
-
-    if (!order)
-      throw new NotFoundException(`Pedido con id ${dto.orderId} no encontrado`);
-
-    if (Number(order.total) === dto.amount) {
-      await this.orderRepo.update({ id: dto.orderId }, { state: 'PAGADO' });
-    }
-
-    if (order.table) {
-      const table = await this.tableRepo.findOne({
-        where: { id: order.table.id },
+    try {
+      const order = await queryRunner.manager.findOne(Order, {
+        relations: ['table', 'company'],
+        where: { id: dto.orderId },
       });
-      if (!table)
-        throw new NotFoundException(
-          `Mesa con id ${order.table.id} no encontrada`,
-        );
-      await this.tableRepo.update({ id: table.id }, { state: 'available' });
-    }
 
-    let pdfUrl = '';
-    if (dto.documentType && dto.documentType !== 'NONE') {
-      const doc = await this.documentRepo.save(
-        this.documentRepo.create({
-          order: { id: dto.orderId },
-          type: dto.documentType,
-          documentNumber: dto.documentNumber,
-          clientName: dto.clientName,
-          pdfUrl: '',
-        })
-      );
-      doc.pdfUrl = `${process.env.APP_URL || 'http://localhost:3003'}/payments/document/${doc.id}/pdf`;
-      await this.documentRepo.save(doc);
-      pdfUrl = doc.pdfUrl;
-    }
+      if (!order)
+        throw new NotFoundException(`Pedido con id ${dto.orderId} no encontrado`);
 
-    if (dto.whatsappNumber) {
+      if (!order.company) {
+        throw new BadRequestException('La orden no tiene una empresa asignada.');
+      }
+
+      const session = await this.cashService.getCurrentSession(order.company.id);
+      if (!session) {
+        throw new BadRequestException('No hay una caja abierta. Debe abrir la caja para registrar cobros.');
+      }
+
+      const payment = queryRunner.manager.create(Payment, {
+        order: { id: dto.orderId },
+        method: dto.method,
+        amount: dto.amount,
+      });
+
+
+      if (dto.amount >= Number(order.total)) {
+        await queryRunner.manager.update(Order, { id: dto.orderId }, { state: 'PAGADO' });
+      }
+
+      if (order.table) {
+        const table = await queryRunner.manager.findOne(Table, {
+          where: { id: order.table.id },
+        });
+        if (!table)
+          throw new NotFoundException(
+            `Mesa con id ${order.table.id} no encontrada`,
+          );
+        await queryRunner.manager.update(Table, { id: table.id }, { state: 'available' });
+      }
+
+      let pdfUrl = '';
       if (dto.documentType && dto.documentType !== 'NONE') {
-        // Enviar asíncronamente para no bloquear la transacción
-        this.sendPdfViaWhatsapp(order.company?.id || 1, dto.whatsappNumber, dto.orderId, dto.documentType, dto.format || 'ticket')
-          .catch(err => console.error('[Whatsapp] Async send error:', err));
-      } else {
-        await this.whatsappLogRepo.save(
-          this.whatsappLogRepo.create({
+        const doc = await queryRunner.manager.save(
+          Document,
+          queryRunner.manager.create(Document, {
             order: { id: dto.orderId },
-            phone: dto.whatsappNumber,
-            status: 'PENDING',
+            type: dto.documentType,
+            documentNumber: dto.documentNumber,
+            clientName: dto.clientName,
+            pdfUrl: '',
           })
         );
+        doc.pdfUrl = `${process.env.APP_URL || 'http://localhost:3003'}/payments/document/${doc.id}/pdf`;
+        await queryRunner.manager.save(Document, doc);
+        pdfUrl = doc.pdfUrl;
       }
-    }
 
-    const savedPayment = await this.paymentRepo.save(payment);
-    return {
-      payment: savedPayment,
-      pdfUrl,
-    };
+      if (dto.whatsappNumber) {
+        if (dto.documentType && dto.documentType !== 'NONE') {
+          // Enviar asíncronamente para no bloquear la transacción
+          this.sendPdfViaWhatsapp(order.company?.id || 1, dto.whatsappNumber, dto.orderId, dto.documentType, dto.format || 'ticket')
+            .catch(err => console.error('[Whatsapp] Async send error:', err));
+        } else {
+          await queryRunner.manager.save(
+            WhatsappLog,
+            queryRunner.manager.create(WhatsappLog, {
+              order: { id: dto.orderId },
+              phone: dto.whatsappNumber,
+              status: 'PENDING',
+            })
+          );
+        }
+      }
+
+      const savedPayment = await queryRunner.manager.save(Payment, payment);
+
+      await queryRunner.commitTransaction();
+      return {
+        payment: savedPayment,
+        pdfUrl,
+      };
+    } catch (error) {
+      await queryRunner.rollbackTransaction();
+      throw error;
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   async createDocumentOnly(dto: CreatePaymentDto) {

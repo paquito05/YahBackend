@@ -33,9 +33,15 @@ async function bootstrap() {
     { code: 'pos.mesas', name: 'Mesas', description: 'Atender mesas, comandas', module: 'Punto de Venta' },
     { code: 'pos.pedidos', name: 'Pedidos', description: 'Gestionar pedidos (delivery, recojo)', module: 'Punto de Venta' },
     { code: 'pos.cocina', name: 'Cocina', description: 'Pantalla de preparación', module: 'Punto de Venta' },
+    { code: 'pos.historial', name: 'Historial', description: 'Ver historial de ventas', module: 'Punto de Venta' },
+    { code: 'pos.facturacion', name: 'Facturación', description: 'Gestionar facturación electrónica', module: 'Punto de Venta' },
+    { code: 'pos.reportes', name: 'Reportes', description: 'Ver reportes del POS', module: 'Punto de Venta' },
     // Sucursal - Catálogo
     { code: 'inventory.view', name: 'Ver Catálogo', description: 'Ver productos', module: 'Catálogo' },
     { code: 'inventory.manage', name: 'Gestionar Catálogo', description: 'Crear productos, categorías', module: 'Catálogo' },
+    { code: 'inventory.productos', name: 'Productos', description: 'Gestionar productos', module: 'Catálogo' },
+    { code: 'inventory.categorias', name: 'Categorías', description: 'Gestionar categorías', module: 'Catálogo' },
+    { code: 'inventory.clientes', name: 'Clientes', description: 'Gestionar clientes', module: 'Catálogo' },
     // Sucursal - Configuración
     { code: 'users.manage', name: 'Gestionar Usuarios', description: 'Administrar personal', module: 'Configuración' },
     { code: 'roles.manage', name: 'Gestionar Roles', description: 'Administrar roles', module: 'Configuración' },
@@ -78,23 +84,23 @@ async function bootstrap() {
   await dataSource.query(`INSERT INTO roles (id, name, description, company_id) VALUES (4, 'Mozo', 'Atención de mesas', 2)`);
 
   console.log('Insertando Menús...');
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (1, 'Dashboard', 'menu', 'home', '/admin/pos-dashboard', 1, 1, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (2, 'Empresas', 'menu', 'store', '/admin/aplicaciones', 1, 2, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (3, 'Usuarios', 'menu', 'users', '/admin/usuario', 1, 3, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (4, 'Roles', 'menu', 'shield', '/admin/roles', 1, 4, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (1, 'Dashboard', 'menu', 'fas fa-home', '/admin/pos-dashboard', 1, 1, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (2, 'Empresas', 'menu', 'fas fa-building', '/admin/aplicaciones', 1, 2, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (3, 'Usuarios', 'menu', 'fas fa-users', '/admin/usuario', 1, 3, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (4, 'Roles', 'menu', 'fas fa-shield-alt', '/admin/roles', 1, 4, true)`);
 
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (5, 'Dashboard', 'menu', 'home', '/admin/pos-dashboard', 2, 1, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (6, 'Punto de Venta', 'submenu', 'shopping-cart', null, 2, 2, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (7, 'Caja', 'menu', 'dollar-sign', '/admin/pos-caja', 6, 2, 1, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (8, 'Mesas', 'menu', 'grid', '/admin/pos-mesas', 6, 2, 2, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (5, 'Dashboard', 'menu', 'fas fa-home', '/admin/pos-dashboard', 2, 1, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (6, 'Punto de Venta', 'submenu', 'fas fa-store', null, 2, 2, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (7, 'Caja', 'menu', 'fas fa-cash-register', '/admin/pos-caja', 6, 2, 1, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (8, 'Mesas', 'menu', 'fas fa-th-large', '/admin/pos-mesas', 6, 2, 2, true)`);
   
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (9, 'Catálogo', 'submenu', 'list', null, 2, 3, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (10, 'Productos', 'menu', 'box', '/admin/productos', 9, 2, 1, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (11, 'Categorías', 'menu', 'tag', '/admin/categoria', 9, 2, 2, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (9, 'Catálogo', 'submenu', 'fas fa-book', null, 2, 3, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (10, 'Productos', 'menu', 'fas fa-box', '/admin/productos', 9, 2, 1, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (11, 'Categorías', 'menu', 'fas fa-tags', '/admin/categoria', 9, 2, 2, true)`);
   
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (12, 'Configuración', 'submenu', 'settings', null, 2, 4, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (13, 'Usuarios', 'menu', 'users', '/admin/usuario', 12, 2, 1, true)`);
-  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (14, 'Roles', 'menu', 'shield', '/admin/roles', 12, 2, 2, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, company_id, "order", is_active) VALUES (12, 'Configuración', 'submenu', 'fas fa-cog', null, 2, 4, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (13, 'Usuarios', 'menu', 'fas fa-users', '/admin/usuario', 12, 2, 1, true)`);
+  await dataSource.query(`INSERT INTO menus (id, label, type, icon, path, parent_id, company_id, "order", is_active) VALUES (14, 'Roles', 'menu', 'fas fa-shield-alt', '/admin/roles', 12, 2, 2, true)`);
 
   console.log('Asignando Permisos a Menús (menu_permissions)...');
   await dataSource.query(`TRUNCATE TABLE menu_permissions CASCADE`);

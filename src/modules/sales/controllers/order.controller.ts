@@ -15,6 +15,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiTags,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 import { OrderService } from '../services/order.service';
 import { CreateOrderDto } from '../dto/create-order.dto';
@@ -24,8 +25,9 @@ import { UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 
 @ApiTags('Sales - Orders')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('orders')
-// @UseGuards(JwtAuthGuard)
 export class OrderController {
   constructor(private readonly orderService: OrderService) {}
 

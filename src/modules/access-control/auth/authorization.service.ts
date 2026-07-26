@@ -16,16 +16,26 @@ export class AuthorizationService {
     action: string,
   ): Promise<boolean> {
     const user = await this.usersRepo.findOne({
-      // where: { id: userId },
-      relations: ['roles', 'roles.permissions'],
+      where: { id: Number(userId) },
+      relations: [
+        'memberships',
+        'memberships.membershipRoles',
+        'memberships.membershipRoles.role',
+        'memberships.membershipRoles.role.rolePermissions',
+        'memberships.membershipRoles.role.rolePermissions.permission',
+      ],
     });
 
     if (!user) return false;
 
-    // return user.roles.some((role) =>
-    //   role.permissions.some(
-    //     (p) => p.resource === resource && p.action === action,
-    //   ),
-    // );
+    const requiredCode = `${resource}.${action}`;
+
+    return user.memberships.some((membership) =>
+      membership.membershipRoles.some((mr) =>
+        mr.role.rolePermissions.some(
+          (rp) => rp.permission.code === requiredCode,
+        ),
+      ),
+    );
   }
 }

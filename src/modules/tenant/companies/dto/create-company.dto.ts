@@ -37,4 +37,14 @@ export class CreateCompanyDto {
   @IsOptional()
   @IsString()
   logoUrl?: string;
+
+  @ApiProperty({example: 'admin@empresa.com', required: false, description: 'Correo del administrador principal'})
+  @IsOptional()
+  @IsString()
+  adminEmail?: string;
+
+  @ApiProperty({example: 'password123', required: false, description: 'Contraseña del administrador principal'})
+  @IsOptional()
+  @IsString()
+  adminPassword?: string;
 }

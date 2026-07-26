@@ -7,14 +7,19 @@ import {
   Param,
   Delete,
   ParseIntPipe,
+  UseGuards,
+  Req,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBody } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { CompaniesService } from './companies.service';
 import { UpdateCompanyDto, CreateCompanyDto } from './dto';
 import { CreateMembershipDto } from './dto/create-membership.dto';
 import { UpdateMembershipDto } from './dto/update-membership.dto';
 
 @ApiTags('Companies')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('companies')
 export class CompaniesController {
   constructor(private readonly companiesService: CompaniesService) {}
@@ -24,6 +29,13 @@ export class CompaniesController {
   @ApiBody({ type: CreateCompanyDto })
   create(@Body() dto: CreateCompanyDto) {
     return this.companiesService.create(dto);
+  }
+
+  @Post('branch')
+  @ApiOperation({ summary: 'Crear sucursal asociada al usuario actual' })
+  @ApiBody({ type: CreateCompanyDto })
+  createBranch(@Body() dto: CreateCompanyDto, @Req() req: any) {
+    return this.companiesService.create(dto, req.user.sub);
   }
 
   @Get('metrics/all')

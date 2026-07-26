@@ -4,7 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, IsNull } from 'typeorm';
+import { Repository, IsNull, DataSource } from 'typeorm';
 import { Menu } from './entities/menu.entity';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -19,6 +19,7 @@ export class MenusService {
     private readonly repo: Repository<Menu>,
     @InjectRepository(MenuPermission)
     private readonly repoMenuPermission: Repository<MenuPermission>,
+    private readonly dataSource: DataSource,
   ) {}
 
   create(dto: CreateMenuDto) {
@@ -50,10 +51,36 @@ export class MenusService {
       return menus;
     }
 
-    const userPerms = user.permissions || [];
+    // Obtener permisos frescos de la base de datos para no depender del JWT estático
+    let userPerms = [];
+    if (user.id) {
+      try {
+        const freshPerms = await this.dataSource.query(`
+          SELECT p.code 
+          FROM permissions p
+          JOIN role_permissions rp ON p.id = rp.permission_id
+          JOIN membership_roles mr ON mr.role_id = rp.role_id
+          JOIN memberships m ON m.id = mr.membership_id
+          WHERE m.user_id = $1 AND m.company_id = $2
+        `, [user.id, companyId]);
+        userPerms = freshPerms.map((row) => row.code);
+      } catch (e) {
+        console.error('Error fetching fresh permissions for menu:', e);
+      }
+    }
+    
+    // Fallback al JWT si no se obtuvieron permisos frescos
+    if (userPerms.length === 0) {
+      userPerms = user.permissions || [];
+    }
 
     // Función recursiva para filtrar menús y submenús
     const filterMenu = (menu: Menu): Menu | null => {
+      // Si el menú completo está inactivo (apagado por el SuperAdmin), ocultarlo
+      if (menu.isActive === false) {
+        return null;
+      }
+
       // Filtrar hijos primero
       if (menu.children && menu.children.length > 0) {
         menu.children = menu.children
@@ -97,7 +124,13 @@ export class MenusService {
   async update(id: number, dto: UpdateMenuDto) {
     const menu = await this.findOne(id);
     Object.assign(menu, dto);
-    return this.repo.save(menu);
+    const saved = await this.repo.save(menu);
+
+    if (dto.isActive === true) {
+      await this.assignMenuPermissionsToAdmin(menu.id, menu.companyId);
+    }
+
+    return saved;
   }
 
   async remove(id: number) {
@@ -150,5 +183,56 @@ export class MenusService {
   async removeMenuPermission(id: number) {
     const mp = await this.findOneMenuPermission(id);
     await this.repoMenuPermission.remove(mp);
+  }
+
+  // ---- Module Management (Super Admin) ----
+  async findCompanyModules(companyId: number) {
+    return this.repo.find({
+      where: { companyId, parentId: IsNull() },
+      relations: ['children'],
+      order: { order: 'ASC' },
+    });
+  }
+
+  async updateCompanyModules(companyId: number, modules: { id: number; isActive: boolean }[]) {
+    for (const mod of modules) {
+      const menu = await this.repo.findOne({ where: { id: mod.id, companyId } });
+      if (menu) {
+        if (mod.isActive === true) {
+          await this.assignMenuPermissionsToAdmin(menu.id, companyId);
+        }
+        menu.isActive = mod.isActive;
+        await this.repo.save(menu);
+      }
+    }
+    return { success: true, message: 'Módulos actualizados correctamente' };
+  }
+
+  private async assignMenuPermissionsToAdmin(menuId: number, companyId: number) {
+    try {
+      const menuPerms = await this.repoMenuPermission.find({ where: { menuId } });
+      if (menuPerms.length === 0) return;
+
+      const adminRole = await this.dataSource.query(`
+        SELECT id FROM roles WHERE company_id = $1 AND name = 'Tenant Admin' LIMIT 1
+      `, [companyId]);
+
+      if (!adminRole || adminRole.length === 0) return;
+      const roleId = adminRole[0].id;
+
+      for (const mp of menuPerms) {
+        const existing = await this.dataSource.query(`
+          SELECT id FROM role_permissions WHERE role_id = $1 AND permission_id = $2
+        `, [roleId, mp.permissionId]);
+
+        if (existing.length === 0) {
+          await this.dataSource.query(`
+            INSERT INTO role_permissions (role_id, permission_id) VALUES ($1, $2)
+          `, [roleId, mp.permissionId]);
+        }
+      }
+    } catch (e) {
+      console.error('Error assigning permissions to admin', e);
+    }
   }
 }

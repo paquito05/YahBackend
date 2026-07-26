@@ -10,12 +10,12 @@ export class CreateCashDto {
   @IsNumber()
   montoApertura: number;
 
-  @ApiProperty({
-    example: '2024-01-01T08:00:00.000Z',
-    description: 'Fecha y hora de apertura',
-    required: false,
-  })
+  @ApiProperty({ example: '2024-01-01T08:00:00.000Z', description: 'Fecha y hora de apertura', required: false })
   @IsOptional()
   @IsDateString()
   fechaApertura: Date;
+
+  @ApiProperty({ example: 1, description: 'ID de la empresa' })
+  @IsNumber()
+  companyId: number;
 }

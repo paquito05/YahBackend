@@ -43,6 +43,23 @@ export class MenusController {
     return this.service.findByCompany(companyId, req.user);
   }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('company/:companyId/modules')
+  @ApiOperation({ summary: 'Obtener módulos (menús principales) de una empresa' })
+  findCompanyModules(@Param('companyId', ParseIntPipe) companyId: number) {
+    return this.service.findCompanyModules(companyId);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Patch('company/:companyId/modules')
+  @ApiOperation({ summary: 'Actualizar módulos activos de una empresa' })
+  updateCompanyModules(
+    @Param('companyId', ParseIntPipe) companyId: number,
+    @Body() modules: { id: number; isActive: boolean }[]
+  ) {
+    return this.service.updateCompanyModules(companyId, modules);
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number) {
     return this.service.findOne(id);

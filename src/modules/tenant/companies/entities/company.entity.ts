@@ -11,6 +11,7 @@ import { Membership } from './membership.entity';
 import { Category } from '../../../catalog/category/entities/category.entity';
 import { Table } from '../../../tables/entities/table.entity';
 import { Order } from '../../../sales/entities/order.entity';
+import { Carta } from '../../../catalog/menus/entities/carta.entity';
 
 @Entity('companies')
 export class Company {
@@ -61,4 +62,7 @@ export class Company {
 
   @OneToMany(() => Order, (order) => order.company)
   orders: Order[];
+
+  @OneToMany(() => Carta, (carta) => carta.company)
+  cartas: Carta[];
 }

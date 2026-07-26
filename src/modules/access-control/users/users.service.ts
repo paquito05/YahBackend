@@ -23,20 +23,35 @@ export class UsersService {
   ) {}
 
   async create(dto: CreateUserDto, CurrentUser: any) {
-    const userExists = await this.findByEmail(dto.email);
-    if (userExists) {
-      throw new BadRequestException('User already exists');
+    let user = await this.findByEmail(dto.email);
+
+    if (user) {
+      // Si el usuario existe, verificamos si ya está en la empresa actual
+      const alreadyInCompany = user.memberships?.some(
+        (m) => m.companyId === CurrentUser.companyId
+      );
+      if (alreadyInCompany) {
+        throw new BadRequestException('El correo ya está registrado en esta empresa');
+      }
+      
+      // Actualizamos sus datos básicos si los mandaron (opcional)
+      if (dto.firstName) user.firstName = dto.firstName;
+      if (dto.lastName) user.lastName = dto.lastName;
+      if (dto.phone) user.phone = dto.phone;
+      if (dto.password) user.passwordHash = dto.password; // Actualizar pass
+      
+      user = await this.userRepo.save(user);
+    } else {
+      // Si no existe, lo creamos
+      const newUser = this.userRepo.create({
+        ...dto,
+        passwordHash: dto.password,
+      });
+      user = await this.userRepo.save(newUser);
     }
 
-    const user = this.userRepo.create({
-      ...dto,
-      passwordHash: dto.password,
-    });
-
-    const newUser = await this.userRepo.save(user);
-
     const membership = await this.companiesService.createMembership({
-      userId: newUser.id,
+      userId: user.id,
       companyId: CurrentUser.companyId,
     });
 
@@ -47,8 +62,8 @@ export class UsersService {
       });
     }
 
-    delete newUser.passwordHash;
-    return newUser;
+    delete user.passwordHash;
+    return user;
   }
 
   findAll() {
@@ -57,12 +72,12 @@ export class UsersService {
     });
   }
 
-  async findUserByCompany(currentUser: any) {
+  async findUserByCompany(companyId: number) {
     return this.userRepo.find({
       where: {
         deletedAt: null,
         memberships: {
-          companyId: currentUser.companyId,
+          companyId: companyId,
         },
       },
       relations: [
@@ -161,8 +176,8 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    const salt = await bcrypt.genSalt(10);
-    user.passwordHash = await bcrypt.hash(newPassword, salt);
+    // Almacenando en texto plano a petición temporal
+    user.passwordHash = newPassword;
 
     await this.userRepo.save(user);
   }

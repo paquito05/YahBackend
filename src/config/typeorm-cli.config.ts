@@ -13,6 +13,7 @@ import { ProductVariant } from '../modules/catalog/products/entities/product-var
 import { Category } from '../modules/catalog/category/entities/category.entity';
 import { Subcategory } from '../modules/catalog/subcategory/entities/subcategory.entity';
 import { Product } from '../modules/catalog/products/entities/product.entity';
+import { Carta } from '../modules/catalog/menus/entities/carta.entity';
 import { Membership } from '../modules/tenant/companies/entities/membership.entity';
 import { MembershipRole } from '../modules/access-control/roles/entities/membership-role.entity';
 import { RolePermission } from '../modules/access-control/roles/entities/role-permission.entity';
@@ -47,6 +48,7 @@ export default new DataSource({
     RolePermission,
     Permission,
     Menu,
+    Carta,
     MenuPermission,
     Session,
     PasswordReset,

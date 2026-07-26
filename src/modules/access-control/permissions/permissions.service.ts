@@ -23,9 +23,18 @@ export class PermissionsService {
     const query = this.permissionRepository.createQueryBuilder('permission');
 
     if (!isSuperAdmin) {
-      query
-        .where('permission.code NOT LIKE :system', { system: 'system.%' })
-        .andWhere('permission.code NOT LIKE :companies', { companies: 'companies.%' });
+      if (user?.companyId) {
+        query
+          .innerJoin('permission.menuPermissions', 'mp')
+          .innerJoin('mp.menu', 'menu')
+          .where('menu.companyId = :companyId', { companyId: user.companyId })
+          .andWhere('menu.isActive = true')
+          .distinct(true);
+      } else {
+        query
+          .where('permission.code NOT LIKE :system', { system: 'system.%' })
+          .andWhere('permission.code NOT LIKE :companies', { companies: 'companies.%' });
+      }
     }
 
     query.orderBy('permission.id', 'ASC');

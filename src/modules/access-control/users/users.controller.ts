@@ -6,6 +6,7 @@ import {
   Param,
   Put,
   Delete,
+  Query,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -41,8 +42,9 @@ export class UsersController {
   }
 
   @Get('company')
-  findUserByCompany(@CurrentUser() user: any) {
-    return this.usersService.findUserByCompany(user);
+  findUserByCompany(@CurrentUser() user: any, @Query('companyId') companyId?: string) {
+    const targetCompanyId = companyId ? parseInt(companyId, 10) : user.companyId;
+    return this.usersService.findUserByCompany(targetCompanyId);
   }
 
   @Get(':id')

@@ -49,7 +49,7 @@ export class TablesService {
   }
 
   async findByOne(id: number) {
-    const products = this.tableRepository.findOne({
+    const products = await this.tableRepository.findOne({
       where: { id },
     });
 

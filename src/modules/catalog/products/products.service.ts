@@ -63,6 +63,17 @@ export class ProductsService {
       throw new NotFoundException('Empresa no encontrada');
     }
 
+    // Garantizar slug único
+    let slug = productData.slug;
+    let existingProduct = await this.productRepository.findOneBy({ slug });
+    let counter = 1;
+    while (existingProduct) {
+      slug = `${productData.slug}-${counter}`;
+      existingProduct = await this.productRepository.findOneBy({ slug });
+      counter++;
+    }
+    productData.slug = slug;
+
     // Crear producto base
     const product = this.productRepository.create({
       ...productData,
@@ -104,7 +115,7 @@ export class ProductsService {
   }
 
   async findByOne(id: number) {
-    const products = this.productRepository.findOne({
+    const products = await this.productRepository.findOne({
       where: { id: id },
       relations: ['variants', 'images', 'category', 'company'],
     });

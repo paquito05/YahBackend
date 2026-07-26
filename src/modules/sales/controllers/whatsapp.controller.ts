@@ -1,8 +1,11 @@
-import { Controller, Get, Post, Query, ParseIntPipe } from '@nestjs/common';
-import { ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { Controller, Get, Post, Query, ParseIntPipe, UseGuards } from '@nestjs/common';
+import { ApiOperation, ApiQuery, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { WhatsappService } from '../services/whatsapp.service';
 
 @ApiTags('WhatsApp')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('whatsapp')
 export class WhatsappController {
   constructor(private readonly whatsappService: WhatsappService) {}

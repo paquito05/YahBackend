@@ -147,13 +147,15 @@ export class AuthService {
         m.status === 'ACTIVE' &&
         m.membershipRoles?.some((mr) =>
           mr.role?.rolePermissions?.some(
-            (rp) => rp.permission?.code === 'system.admin',
+            (rp) => 
+              rp.permission?.code === 'system.impersonate' ||
+              rp.permission?.code === 'system.admin',
           ),
         ),
     );
 
     let membership = user.memberships?.find(
-      (m) => m.companyId === targetCompanyId && m.status === 'ACTIVE',
+      (m) => m.companyId === Number(targetCompanyId) && m.status === 'ACTIVE',
     );
 
     if (!membership && !isSuperAdmin) {
@@ -167,7 +169,7 @@ export class AuthService {
       // Modo Impersonate (Soporte Técnico)
       membership = {
         id: 0,
-        companyId: targetCompanyId,
+        companyId: Number(targetCompanyId),
         userId: user.id,
         status: 'ACTIVE',
       } as any;
@@ -202,7 +204,7 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      companyId: targetCompanyId,
+      companyId: Number(targetCompanyId),
       roles: roles.map((r) => r.name),
       permissions,
       isSuperAdmin,
@@ -214,7 +216,8 @@ export class AuthService {
     if (!user) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    const isValid = dto.password === user.passwordHash; // TODO: Use bcrypt
+    const isValid = dto.password === user.passwordHash;
+    
     if (!isValid) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -315,7 +318,9 @@ export class AuthService {
         m.status === 'ACTIVE' &&
         m.membershipRoles?.some((mr) =>
           mr.role?.rolePermissions?.some(
-            (rp) => rp.permission?.code === 'system.admin',
+            (rp) => 
+              rp.permission?.code === 'system.impersonate' ||
+              rp.permission?.code === 'system.admin',
           ),
         ),
     );

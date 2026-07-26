@@ -19,6 +19,7 @@ import { CashierModule } from './modules/cashier/cashier.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { BillingModule } from './modules/billing/billing.module';
+import { CatalogMenusModule } from './modules/catalog/menus/menus.module';
 
 @Module({
   imports: [
@@ -48,6 +49,7 @@ import { BillingModule } from './modules/billing/billing.module';
     SalesModule,
     ReportsModule,
     BillingModule,
+    CatalogMenusModule,
   ],
 })
 export class AppModule {}

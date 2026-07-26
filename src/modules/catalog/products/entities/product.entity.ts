@@ -4,6 +4,7 @@ import {
   Column,
   ManyToOne,
   OneToMany,
+  ManyToMany,
   CreateDateColumn,
   UpdateDateColumn,
 } from 'typeorm';
@@ -12,6 +13,7 @@ import { ProductVariant } from './product-variant.entity';
 import { ProductImage } from './product-image.entity';
 import { Company } from '../../../tenant/companies/entities/company.entity';
 import { OrderDetail } from '../../../sales/entities/order-detail.entity';
+import { Carta } from '../../menus/entities/carta.entity';
 
 @Entity('products')
 export class Product {
@@ -73,6 +75,10 @@ export class Product {
     cascade: true,
   })
   images: ProductImage[];
+
+  // Menus / Cartas
+  @ManyToMany(() => Carta, (carta) => carta.products)
+  cartas: Carta[];
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;

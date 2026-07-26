@@ -76,6 +76,14 @@ export class ProductsController {
     return this.productServices.create(dto);
   }
 
+  @Get('category/:idCategory')
+  @ApiOperation({ summary: 'Obtener todos los productos de una categoría' })
+  findProductsByCategoryId(
+    @Param('idCategory', ParseIntPipe) idCategory: number,
+  ) {
+    return this.productServices.findProductsByCategoryId(idCategory);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener un producto por id' })
   findByOne(@Param('id', ParseIntPipe) id: number) {
@@ -93,13 +101,5 @@ export class ProductsController {
   @ApiOperation({ summary: 'Eliminar un producto' })
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.productServices.remove(id);
-  }
-
-  @Get('category/:idCategory')
-  @ApiOperation({ summary: 'Obtener todos los productos de una categoría' })
-  findProductsByCategoryId(
-    @Param('idCategory', ParseIntPipe) idCategory: number,
-  ) {
-    return this.productServices.findProductsByCategoryId(idCategory);
   }
 }

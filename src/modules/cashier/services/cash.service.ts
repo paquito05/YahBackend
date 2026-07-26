@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, MoreThanOrEqual, Repository } from 'typeorm';
 import { Cash } from '../entities/cash.entity';
@@ -20,20 +20,28 @@ export class CashService {
   ) {}
 
   async create(dto: CreateCashDto) {
-    // Si ya hay una caja abierta, no permitir abrir otra
-    const openCash = await this.cashRepo.findOne({ where: { fechaCierre: IsNull() } });
+    if (!dto.companyId) {
+      throw new BadRequestException('El ID de la empresa (companyId) es requerido para abrir la caja.');
+    }
+    // Si ya hay una caja abierta para esta empresa, no permitir abrir otra
+    const openCash = await this.cashRepo.findOne({ 
+      where: { fechaCierre: IsNull(), company: { id: dto.companyId } } 
+    });
+    
     if (openCash) {
-      throw new Error('Ya existe una caja abierta. Debe cerrarla antes de abrir una nueva.');
+      throw new BadRequestException('Ya existe una caja abierta para esta empresa. Debe cerrarla antes de abrir una nueva.');
     }
     const cash = this.cashRepo.create({
       montoApertura: dto.montoApertura,
       user: { id: dto.userId } as any,
+      company: { id: dto.companyId } as any,
     });
     return this.cashRepo.save(cash);
   }
 
-  findAll() {
-    return this.cashRepo.find({ relations: ['user', 'cashMovements'] });
+  findAll(companyId?: number) {
+    const whereClause = companyId ? { company: { id: companyId } } : {};
+    return this.cashRepo.find({ where: whereClause, relations: ['user', 'cashMovements'] });
   }
 
   async findOne(id: number) {
@@ -65,17 +73,18 @@ export class CashService {
 
   // Métodos nuevos para el Dashboard de Caja
 
-  async getCurrentSession(): Promise<Cash | null> {
+  async getCurrentSession(companyId: number): Promise<Cash | null> {
+    if (!companyId) return null;
     return this.cashRepo.findOne({
-      where: { fechaCierre: IsNull() },
+      where: { fechaCierre: IsNull(), company: { id: companyId } },
       relations: ['user', 'cashMovements'],
     });
   }
 
-  async registerMovement(type: 'INGRESO' | 'EGRESO', monto: number, descripcion: string) {
-    const session = await this.getCurrentSession();
+  async registerMovement(companyId: number, type: 'INGRESO' | 'EGRESO', monto: number, descripcion: string) {
+    const session = await this.getCurrentSession(companyId);
     if (!session) {
-      throw new Error('No hay una caja abierta para registrar movimientos.');
+      throw new Error('No hay una caja abierta para esta empresa para registrar movimientos.');
     }
 
     const movement = this.cashMovementRepo.create({
@@ -87,8 +96,8 @@ export class CashService {
     return this.cashMovementRepo.save(movement);
   }
 
-  async getCurrentSessionStats() {
-    const session = await this.getCurrentSession();
+  async getCurrentSessionStats(companyId: number) {
+    const session = await this.getCurrentSession(companyId);
     if (!session) {
       return { isOpen: false };
     }
@@ -97,6 +106,7 @@ export class CashService {
     const orders = await this.orderRepo.find({
       where: {
         state: 'PAGADO',
+        company: { id: companyId },
         fecha: MoreThanOrEqual(session.fechaApertura),
       },
       relations: ['payments', 'table'],

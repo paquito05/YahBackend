@@ -10,6 +10,7 @@ import { Response } from 'express';
 @Catch()
 export class AllExceptionsFilter implements ExceptionFilter {
   catch(exception: unknown, host: ArgumentsHost) {
+    console.error('Unhandled Exception:', exception);
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
@@ -26,7 +27,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const message =
       typeof exceptionResponse === 'string'
         ? exceptionResponse
-        : (exceptionResponse as any).message || 'Error';
+        : (exceptionResponse as any).message || (exception as any).message || 'Error';
 
     response.status(status).json({
       data: null,

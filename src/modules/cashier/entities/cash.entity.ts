@@ -9,6 +9,7 @@ import {
   OneToOne,
 } from 'typeorm';
 import { User } from '../../access-control/users/entities/user.entity';
+import { Company } from '../../tenant/companies/entities/company.entity';
 import { CashMovement } from './cash-movement.entity';
 
 @Entity('cash')
@@ -18,6 +19,9 @@ export class Cash {
 
   @ManyToOne(() => User, (user) => user.cashes)
   user: User;
+
+  @ManyToOne(() => Company)
+  company: Company;
 
   @Column({
     name: 'fecha_apertura',

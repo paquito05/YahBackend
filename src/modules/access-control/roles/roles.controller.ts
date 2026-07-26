@@ -8,8 +8,10 @@ import {
   Delete,
   Query,
   ParseIntPipe,
+  UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -19,6 +21,8 @@ import { UpdateMembershipRoleDto } from './dto/update-membership-role.dto';
 import { CreateMembershipRoleDto } from './dto/create-membership-role.dto';
 
 @ApiTags('Roles')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
@@ -73,7 +77,7 @@ export class RolesController {
     return this.rolesService.findByRolePermission(roleId);
   }
 
-  @Get('role-permission/:id')
+  @Get('role-permission/detail/:id')
   findOneRolePermission(@Param('id', ParseIntPipe) id: number) {
     return this.rolesService.findOneRolePermission(id);
   }
@@ -113,7 +117,7 @@ export class RolesController {
     return this.rolesService.findByMembershipRole(membershipId);
   }
 
-  @Get('membership-role/:id')
+  @Get('membership-role/detail/:id')
   findOneMembershipRole(@Param('id', ParseIntPipe) id: number) {
     return this.rolesService.findOneMembershipRole(id);
   }

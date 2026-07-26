@@ -4,12 +4,19 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, DataSource } from 'typeorm';
+import { Role } from '../../access-control/roles/entities/role.entity';
+import { Permission } from '../../access-control/permissions/entities/permission.entity';
+import { RolePermission } from '../../access-control/roles/entities/role-permission.entity';
+import { Menu } from '../../navigation/menus/entities/menu.entity';
+import { MenuPermission } from '../../navigation/menus/entities/menu-permission.entity';
 import { Company } from './entities/company.entity';
 import { CreateCompanyDto, UpdateCompanyDto } from './dto';
 import { Membership } from './entities/membership.entity';
 import { UpdateMembershipDto } from './dto/update-membership.dto';
 import { CreateMembershipDto } from './dto/create-membership.dto';
+import { User } from '../../access-control/users/entities/user.entity';
+import { MembershipRole } from '../../access-control/roles/entities/membership-role.entity';
 
 @Injectable()
 export class CompaniesService {
@@ -18,11 +25,131 @@ export class CompaniesService {
     private readonly companyRepo: Repository<Company>,
     @InjectRepository(Membership)
     private readonly membershipRepo: Repository<Membership>,
+    private readonly dataSource: DataSource,
   ) {}
 
-  create(dto: CreateCompanyDto) {
-    const company = this.companyRepo.create(dto);
-    return this.companyRepo.save(company);
+  async create(dto: CreateCompanyDto, existingUserId?: number) {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+
+    try {
+      // 1. Create Company
+      const company = queryRunner.manager.create(Company, dto);
+      const savedCompany = await queryRunner.manager.save(company);
+      const companyId = savedCompany.id;
+
+      // 2. Fetch all global permissions
+      const permissions = await queryRunner.manager.find(Permission);
+      const getPermId = (code: string) => permissions.find((p) => p.code === code)?.id;
+
+      // 3. Create Roles
+      const adminRole = queryRunner.manager.create(Role, { name: 'Tenant Admin', description: 'Dueño de sucursal', companyId, isSystem: true });
+      await queryRunner.manager.save([adminRole]);
+
+      // 4. Assign Permissions to Roles
+      const rolePerms = [];
+      for (const p of permissions) {
+        if (!p.code.startsWith('system') && !p.code.startsWith('companies')) {
+          rolePerms.push(queryRunner.manager.create(RolePermission, { roleId: adminRole.id, permissionId: p.id }));
+        }
+      }
+      if (rolePerms.length > 0) {
+        await queryRunner.manager.save(rolePerms);
+      }
+
+      // 5. Create Menus
+      const mDashboard = queryRunner.manager.create(Menu, { label: 'Dashboard', type: 'menu', icon: 'fas fa-home', path: '/admin/pos-dashboard', companyId, order: 1, isActive: true });
+      const mPOS = queryRunner.manager.create(Menu, { label: 'PUNTO DE VENTA', type: 'submenu', icon: 'fas fa-store', companyId, order: 2, isActive: true });
+      const mCatalog = queryRunner.manager.create(Menu, { label: 'CATÁLOGO', type: 'submenu', icon: 'fas fa-book', companyId, order: 3, isActive: true });
+      const mConfig = queryRunner.manager.create(Menu, { label: 'CONFIGURACIÓN', type: 'submenu', icon: 'fas fa-cog', companyId, order: 4, isActive: true });
+      
+      await queryRunner.manager.save([mDashboard, mPOS, mCatalog, mConfig]);
+
+      const mCaja = queryRunner.manager.create(Menu, { label: 'Caja', type: 'menu', path: '/admin/pos-caja', parentId: mPOS.id, companyId, order: 1, isActive: true });
+      const mFacturacion = queryRunner.manager.create(Menu, { label: 'Facturación', type: 'menu', path: '/admin/pos-facturacion', parentId: mPOS.id, companyId, order: 2, isActive: true });
+      const mOrdenes = queryRunner.manager.create(Menu, { label: 'Órdenes', type: 'menu', path: '/admin/pos-historial', parentId: mPOS.id, companyId, order: 3, isActive: true });
+      const mCocina = queryRunner.manager.create(Menu, { label: 'Cocina', type: 'menu', path: '/admin/pos-cocina', parentId: mPOS.id, companyId, order: 4, isActive: true });
+      const mNuevoPedido = queryRunner.manager.create(Menu, { label: 'Nuevo Pedido', type: 'menu', path: '/admin/pos-pedidos', parentId: mPOS.id, companyId, order: 5, isActive: true });
+      const mMesas = queryRunner.manager.create(Menu, { label: 'Mesas', type: 'menu', path: '/admin/pos-mesas', parentId: mPOS.id, companyId, order: 6, isActive: true });
+      
+      const mCartas = queryRunner.manager.create(Menu, { label: 'Cartas', type: 'menu', path: '/admin/productos', parentId: mCatalog.id, companyId, order: 1, isActive: true });
+      const mProductos = queryRunner.manager.create(Menu, { label: 'Productos', type: 'menu', path: '/admin/catalogo', parentId: mCatalog.id, companyId, order: 2, isActive: true });
+      
+      const mRoles = queryRunner.manager.create(Menu, { label: 'Roles', type: 'menu', path: '/admin/roles', parentId: mConfig.id, companyId, order: 1, isActive: true });
+      const mUsuarios = queryRunner.manager.create(Menu, { label: 'Usuarios', type: 'menu', path: '/admin/usuario', parentId: mConfig.id, companyId, order: 2, isActive: true });
+      
+      await queryRunner.manager.save([
+        mCaja, mFacturacion, mOrdenes, mCocina, mNuevoPedido, mMesas,
+        mCartas, mProductos, 
+        mRoles, mUsuarios
+      ]);
+
+      // 6. Assign Permissions to Menus
+      const menuPerms = [];
+      const addMp = (menuId: number, code: string) => {
+        const pId = getPermId(code);
+        if (pId) menuPerms.push(queryRunner.manager.create(MenuPermission, { menuId, permissionId: pId }));
+      };
+
+      addMp(mDashboard.id, 'dashboard.view');
+      addMp(mCaja.id, 'pos.caja');
+      addMp(mMesas.id, 'pos.mesas');
+      addMp(mNuevoPedido.id, 'pos.pedidos');
+      addMp(mCocina.id, 'pos.cocina');
+      addMp(mOrdenes.id, 'pos.historial');
+      addMp(mFacturacion.id, 'pos.facturacion');
+      
+      addMp(mCartas.id, 'inventory.productos');
+      addMp(mProductos.id, 'inventory.productos'); 
+      
+      addMp(mUsuarios.id, 'users.manage');
+      addMp(mRoles.id, 'roles.manage');
+
+      if (menuPerms.length > 0) {
+        await queryRunner.manager.save(menuPerms);
+      }
+
+      // 7. Create Admin User / Assign Existing User
+      let userIdToAssign = existingUserId;
+      
+      if (!userIdToAssign && dto.adminEmail && dto.adminPassword) {
+        let user = await queryRunner.manager.findOne(User, { where: { email: dto.adminEmail } });
+        if (!user) {
+          user = queryRunner.manager.create(User, {
+            email: dto.adminEmail,
+            passwordHash: dto.adminPassword, // Plain text as requested
+            firstName: 'Admin',
+            isActive: true,
+          });
+          user = await queryRunner.manager.save(user);
+        }
+        userIdToAssign = user.id;
+      }
+
+      if (userIdToAssign) {
+        const membership = queryRunner.manager.create(Membership, {
+          userId: userIdToAssign,
+          companyId: savedCompany.id,
+          status: 'ACTIVE',
+        });
+        const savedMembership = await queryRunner.manager.save(membership);
+
+        const membershipRole = queryRunner.manager.create(MembershipRole, {
+          membershipId: savedMembership.id,
+          roleId: adminRole.id,
+        });
+        await queryRunner.manager.save(membershipRole);
+      }
+
+      await queryRunner.commitTransaction();
+      return savedCompany;
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      throw err;
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   findAll() {

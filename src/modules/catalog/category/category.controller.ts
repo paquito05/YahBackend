@@ -28,14 +28,14 @@ export class CategoryController {
     return this.service.findAll();
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: number) {
-    return this.service.findOne(id);
-  }
-
   @Get('company/:idCompany')
   findAllCompany(@Param('idCompany', ParseIntPipe) idCompany: number) {
     return this.service.findAllByCompany(idCompany);
+  }
+
+  @Get(':id')
+  findOne(@Param('id') id: number) {
+    return this.service.findOne(id);
   }
 
   @Patch(':id')

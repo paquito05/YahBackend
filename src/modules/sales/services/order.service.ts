@@ -9,6 +9,8 @@ import { OrderDetail } from '../entities/order-detail.entity';
 import { Table } from 'src/modules/tables/entities/table.entity';
 import { CreateOrderDetailDto } from '../dto/create-order-detail.dto';
 import { EventsGateway } from '../../websockets/events.gateway';
+import { CashService } from '../../cashier/services/cash.service';
+import { BadRequestException } from '@nestjs/common';
 
 @Injectable()
 export class OrderService {
@@ -20,9 +22,19 @@ export class OrderService {
     @InjectRepository(Table)
     private readonly TableRepo: Repository<Table>,
     private readonly eventsGateway: EventsGateway,
+    private readonly cashService: CashService,
   ) {}
 
   async create(dto: CreateFrontOrderDto) {
+    if (!dto.companyId) {
+      throw new BadRequestException('El ID de la empresa es obligatorio para crear una orden.');
+    }
+    
+    const session = await this.cashService.getCurrentSession(dto.companyId);
+    if (!session) {
+      throw new BadRequestException('No hay una caja abierta. Debe abrir la caja para realizar ventas.');
+    }
+
     const order = this.orderRepo.create({
       table: dto.tableId ? { id: dto.tableId } : undefined,
       company: dto.companyId ? { id: dto.companyId } : undefined,
