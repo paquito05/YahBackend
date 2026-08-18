@@ -5,9 +5,9 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { sign } from 'jsonwebtoken';
+import { sign, verify } from 'jsonwebtoken';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 import * as bcrypt from 'bcrypt';
 import { Session } from '../sessions/entities/session.entity';
 import { UsersService } from 'src/modules/access-control/users/users.service';
@@ -205,6 +205,121 @@ export class AuthService {
       accessToken,
       refreshToken,
       companyId: Number(targetCompanyId),
+      roles: roles.map((r) => r.name),
+      permissions,
+      isSuperAdmin,
+    };
+  }
+
+  async refresh(refreshToken: string) {
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is required');
+    }
+
+    let payload: any;
+    try {
+      payload = verify(refreshToken, this.config.get('jwt.refresh.secret'));
+    } catch {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+
+    const userId = Number(payload.sub);
+    const companyId = Number(payload.companyId);
+
+    const sessions = await this.sessionRepo.find({
+      where: { userId, companyId, revokedAt: IsNull() },
+      order: { createdAt: 'DESC' },
+    });
+
+    let session = null;
+    for (const s of sessions) {
+      if (await bcrypt.compare(refreshToken, s.refreshTokenHash)) {
+        session = s;
+        break;
+      }
+    }
+
+    if (!session) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (session.expiresAt && new Date(session.expiresAt).getTime() < Date.now()) {
+      throw new UnauthorizedException('Refresh token expired');
+    }
+
+    const user = await this.usersService.findByIdWithRelations(userId);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const isSuperAdmin = user.memberships?.some(
+      (m) =>
+        m.status === 'ACTIVE' &&
+        m.membershipRoles?.some((mr) =>
+          mr.role?.rolePermissions?.some(
+            (rp) =>
+              rp.permission?.code === 'system.impersonate' ||
+              rp.permission?.code === 'system.admin',
+          ),
+        ),
+    );
+
+    let membership = user.memberships?.find(
+      (m) => m.companyId === companyId && m.status === 'ACTIVE',
+    );
+
+    if (!membership && !isSuperAdmin) {
+      throw new ForbiddenException('User has no access to this company');
+    }
+
+    let roles = [];
+    let permissions = [];
+
+    if (!membership && isSuperAdmin) {
+      membership = {
+        id: 0,
+        companyId,
+        userId: user.id,
+        status: 'ACTIVE',
+      } as any;
+      roles = [{ name: 'Soporte Técnico (Admin)' }];
+      permissions = ['*'];
+    } else {
+      roles = membership.membershipRoles.map((mr) => mr.role);
+      permissions = roles.flatMap((role) =>
+        role.rolePermissions.map((rp) => rp.permission.code),
+      );
+    }
+
+    const { accessToken, refreshToken: newRefreshToken } = this.generateTokens(
+      user,
+      membership,
+      roles,
+      permissions,
+    );
+
+    const refreshTokenHash = await bcrypt.hash(newRefreshToken, 10);
+    const expiresAt = await this.getExpirationDate(
+      this.config.get('jwt.refresh.expiresIn'),
+    );
+
+    await this.sessionRepo.update(session.id, { revokedAt: new Date() });
+
+    await this.sessionRepo.save({
+      userId: user.id,
+      companyId,
+      refreshTokenHash,
+      expiresAt,
+    });
+
+    return {
+      accessToken,
+      refreshToken: newRefreshToken,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.firstName,
+      },
+      companyId,
       roles: roles.map((r) => r.name),
       permissions,
       isSuperAdmin,

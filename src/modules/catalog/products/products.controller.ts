@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -7,7 +8,13 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Req,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { diskStorage } from 'multer';
+import { extname } from 'path';
 import { ProductsService } from './products.service';
 import { ApiBody, ApiOperation, ApiParam, ApiTags } from '@nestjs/swagger';
 import { CreateProductDto } from './dto/create-products.dto';
@@ -74,6 +81,32 @@ export class ProductsController {
   })
   create(@Body() dto: CreateProductDto) {
     return this.productServices.create(dto);
+  }
+
+  @Post('upload')
+  @ApiOperation({ summary: 'Subir una imagen de producto' })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: diskStorage({
+        destination: './uploads',
+        filename: (req, file, cb) => {
+          const unique = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
+          cb(null, `${unique}${extname(file.originalname).toLowerCase()}`);
+        },
+      }),
+      limits: { fileSize: 5 * 1024 * 1024 },
+    }),
+  )
+  upload(@Req() req: any, @UploadedFile() file: Express.Multer.File) {
+    if (!file) {
+      throw new BadRequestException('No se subió ningún archivo');
+    }
+    const protocol = req.protocol ?? 'http';
+    const host = req.get('host');
+    return {
+      url: `${protocol}://${host}/uploads/${file.filename}`,
+      filename: file.filename,
+    };
   }
 
   @Get('category/:idCategory')

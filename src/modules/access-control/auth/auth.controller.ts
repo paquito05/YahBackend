@@ -23,6 +23,15 @@ export class AuthController {
     return this.auth.verifyCredentials(dto);
   }
 
+  @Post('refresh')
+  @ApiOperation({ summary: 'Refresh access token using a refresh token' })
+  @ApiBody({
+    schema: { type: 'object', properties: { refreshToken: { type: 'string' } } },
+  })
+  async refresh(@Body('refreshToken') refreshToken: string) {
+    return this.auth.refresh(refreshToken);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Post('switch-workspace')
   @ApiOperation({ summary: 'Switch workspace and return new token' })
