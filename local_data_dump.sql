@@ -1,8 +1,39 @@
+﻿-- Limpiar tablas en orden (respetando FK)
+SET session_replication_role = 'replica';
+
+TRUNCATE TABLE whatsapp_log CASCADE;
+TRUNCATE TABLE payment CASCADE;
+TRUNCATE TABLE document CASCADE;
+TRUNCATE TABLE invoice CASCADE;
+TRUNCATE TABLE order_detail CASCADE;
+TRUNCATE TABLE "order" CASCADE;
+TRUNCATE TABLE cash_movement CASCADE;
+TRUNCATE TABLE cash CASCADE;
+TRUNCATE TABLE carta_products CASCADE;
+TRUNCATE TABLE cartas CASCADE;
+TRUNCATE TABLE product_images CASCADE;
+TRUNCATE TABLE product_variants CASCADE;
+TRUNCATE TABLE products CASCADE;
+TRUNCATE TABLE subcategories CASCADE;
+TRUNCATE TABLE categories CASCADE;
+TRUNCATE TABLE table CASCADE;
+TRUNCATE TABLE menu_permissions CASCADE;
+TRUNCATE TABLE menus CASCADE;
+TRUNCATE TABLE role_permissions CASCADE;
+TRUNCATE TABLE membership_roles CASCADE;
+TRUNCATE TABLE memberships CASCADE;
+TRUNCATE TABLE sessions CASCADE;
+TRUNCATE TABLE password_resets CASCADE;
+TRUNCATE TABLE roles CASCADE;
+TRUNCATE TABLE permissions CASCADE;
+TRUNCATE TABLE companies CASCADE;
+TRUNCATE TABLE users CASCADE;
+
+SET session_replication_role = 'origin';
+
 --
 -- PostgreSQL database dump
 --
-
-\restrict 3ihRMzIhJMLQ897MMJIsyPx8cIu04rpspUv67w8pk620qU4KwrTOngRbJlq3HXs
 
 -- Dumped from database version 16.11 (Debian 16.11-1.pgdg13+1)
 -- Dumped by pg_dump version 16.11 (Debian 16.11-1.pgdg13+1)
@@ -19,1234 +50,12 @@ SET client_min_messages = warning;
 SET row_security = off;
 
 --
--- Name: uuid-ossp; Type: EXTENSION; Schema: -; Owner: -
+-- Data for Name: companies; Type: TABLE DATA; Schema: public; Owner: -
 --
 
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp" WITH SCHEMA public;
-
-
---
--- Name: EXTENSION "uuid-ossp"; Type: COMMENT; Schema: -; Owner: -
---
-
-COMMENT ON EXTENSION "uuid-ossp" IS 'generate universally unique identifiers (UUIDs)';
-
-
---
--- Name: memberships_status_enum; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public.memberships_status_enum AS ENUM (
-    'ACTIVE',
-    'SUSPENDED'
-);
-
-
---
--- Name: menus_type_enum; Type: TYPE; Schema: public; Owner: -
---
-
-CREATE TYPE public.menus_type_enum AS ENUM (
-    'menu',
-    'submenu'
-);
-
-
-SET default_tablespace = '';
-
-SET default_table_access_method = heap;
-
---
--- Name: carta_products; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.carta_products (
-    carta_id integer NOT NULL,
-    product_id integer NOT NULL
-);
-
-
---
--- Name: cartas; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cartas (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    description text,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    "companyId" integer
-);
-
-
---
--- Name: cartas_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cartas_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cartas_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cartas_id_seq OWNED BY public.cartas.id;
-
-
---
--- Name: cash; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cash (
-    id integer NOT NULL,
-    fecha_apertura timestamp without time zone DEFAULT now(),
-    fecha_cierre timestamp without time zone,
-    monto_apertura numeric(10,2),
-    monto_cierre numeric(10,2),
-    "userId" integer,
-    "companyId" integer
-);
-
-
---
--- Name: cash_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cash_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cash_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cash_id_seq OWNED BY public.cash.id;
-
-
---
--- Name: cash_movement; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.cash_movement (
-    id integer NOT NULL,
-    type character varying,
-    monto numeric(10,2),
-    descripcion character varying(255),
-    fecha timestamp without time zone DEFAULT now(),
-    "cashId" integer
-);
-
-
---
--- Name: cash_movement_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.cash_movement_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: cash_movement_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.cash_movement_id_seq OWNED BY public.cash_movement.id;
-
-
---
--- Name: categories; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.categories (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    slug character varying NOT NULL,
-    description character varying NOT NULL,
-    "isActive" boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp without time zone,
-    "companyId" integer
-);
-
-
---
--- Name: categories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.categories_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: categories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.categories_id_seq OWNED BY public.categories.id;
-
-
---
--- Name: client; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.client (
-    id integer NOT NULL,
-    nombre character varying NOT NULL,
-    type_document character varying,
-    number_document character varying
-);
-
-
---
--- Name: client_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.client_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: client_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.client_id_seq OWNED BY public.client.id;
-
-
---
--- Name: companies; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.companies (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    legal_name character varying,
-    document_number character varying,
-    status character varying DEFAULT 'ACTIVE'::character varying NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    address character varying,
-    phone character varying,
-    email character varying,
-    logo_url character varying
-);
-
-
---
--- Name: companies_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.companies_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: companies_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.companies_id_seq OWNED BY public.companies.id;
-
-
---
--- Name: document; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.document (
-    id integer NOT NULL,
-    type character varying,
-    "documentNumber" character varying,
-    "clientName" character varying,
-    "pdfUrl" character varying,
-    "createdAt" timestamp without time zone DEFAULT now() NOT NULL,
-    "orderId" integer
-);
-
-
---
--- Name: document_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.document_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: document_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.document_id_seq OWNED BY public.document.id;
-
-
---
--- Name: invoice; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.invoice (
-    id integer NOT NULL,
-    type character varying,
-    serie character varying,
-    number character varying,
-    total numeric(10,2),
-    state_sunat character varying,
-    date timestamp without time zone DEFAULT now() NOT NULL,
-    "clientId" integer
-);
-
-
---
--- Name: invoice_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.invoice_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: invoice_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.invoice_id_seq OWNED BY public.invoice.id;
-
-
---
--- Name: membership_roles; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.membership_roles (
-    id integer NOT NULL,
-    membership_id integer NOT NULL,
-    role_id integer NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: membership_roles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.membership_roles_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: membership_roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.membership_roles_id_seq OWNED BY public.membership_roles.id;
-
-
---
--- Name: memberships; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.memberships (
-    id integer NOT NULL,
-    user_id integer NOT NULL,
-    company_id integer NOT NULL,
-    status character varying DEFAULT 'ACTIVE'::character varying NOT NULL,
-    is_owner boolean DEFAULT false NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: memberships_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.memberships_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: memberships_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.memberships_id_seq OWNED BY public.memberships.id;
-
-
---
--- Name: menu_permissions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.menu_permissions (
-    id integer NOT NULL,
-    menu_id integer NOT NULL,
-    permission_id integer NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: menu_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.menu_permissions_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: menu_permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.menu_permissions_id_seq OWNED BY public.menu_permissions.id;
-
-
---
--- Name: menus; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.menus (
-    id integer NOT NULL,
-    label character varying NOT NULL,
-    icon character varying,
-    path character varying,
-    parent_id integer,
-    company_id integer NOT NULL,
-    "order" integer DEFAULT 0 NOT NULL,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    type public.menus_type_enum
-);
-
-
---
--- Name: menus_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.menus_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: menus_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.menus_id_seq OWNED BY public.menus.id;
-
-
---
--- Name: migrations; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.migrations (
-    id integer NOT NULL,
-    "timestamp" bigint NOT NULL,
-    name character varying NOT NULL
-);
-
-
---
--- Name: migrations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.migrations_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: migrations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.migrations_id_seq OWNED BY public.migrations.id;
-
-
---
--- Name: order; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public."order" (
-    id integer NOT NULL,
-    state character varying,
-    fecha timestamp without time zone DEFAULT now(),
-    type character varying,
-    "tableId" integer,
-    "userId" integer,
-    "clientId" integer,
-    total numeric DEFAULT '0'::numeric,
-    "companyId" integer,
-    "clientName" character varying
-);
-
-
---
--- Name: order_detail; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.order_detail (
-    id integer NOT NULL,
-    quantity integer DEFAULT 1,
-    unit_price numeric DEFAULT '0'::numeric,
-    subtotal numeric DEFAULT '0'::numeric,
-    "orderId" integer,
-    "productId" integer,
-    state character varying,
-    created_at timestamp without time zone DEFAULT now()
-);
-
-
---
--- Name: order_detail_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.order_detail_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: order_detail_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.order_detail_id_seq OWNED BY public.order_detail.id;
-
-
---
--- Name: order_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.order_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: order_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.order_id_seq OWNED BY public."order".id;
-
-
---
--- Name: password_resets; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.password_resets (
-    id integer NOT NULL,
-    user_id integer NOT NULL,
-    expires_at timestamp without time zone NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    token_hash character varying NOT NULL,
-    used_at timestamp without time zone
-);
-
-
---
--- Name: password_resets_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.password_resets_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: password_resets_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.password_resets_id_seq OWNED BY public.password_resets.id;
-
-
---
--- Name: payment; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.payment (
-    id integer NOT NULL,
-    method character varying,
-    amount numeric DEFAULT '0'::numeric,
-    "orderId" integer
-);
-
-
---
--- Name: payment_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.payment_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: payment_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.payment_id_seq OWNED BY public.payment.id;
-
-
---
--- Name: permissions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.permissions (
-    id integer NOT NULL,
-    name character varying(100) NOT NULL,
-    code character varying(100) NOT NULL,
-    description text,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.permissions_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.permissions_id_seq OWNED BY public.permissions.id;
-
-
---
--- Name: product_images; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.product_images (
-    id integer NOT NULL,
-    url character varying NOT NULL,
-    "isMain" boolean DEFAULT false NOT NULL,
-    "productId" integer
-);
-
-
---
--- Name: product_images_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.product_images_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: product_images_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.product_images_id_seq OWNED BY public.product_images.id;
-
-
---
--- Name: product_variants; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.product_variants (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    sku character varying,
-    price numeric(10,2) NOT NULL,
-    stock integer DEFAULT 0 NOT NULL,
-    attributes jsonb,
-    "productId" integer
-);
-
-
---
--- Name: product_variants_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.product_variants_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: product_variants_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.product_variants_id_seq OWNED BY public.product_variants.id;
-
-
---
--- Name: products; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.products (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    slug character varying NOT NULL,
-    description text NOT NULL,
-    short_description character varying,
-    is_active boolean DEFAULT true NOT NULL,
-    is_featured boolean DEFAULT false NOT NULL,
-    price numeric(10,2) DEFAULT '0'::numeric NOT NULL,
-    stock integer DEFAULT 0 NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    "categoryId" integer,
-    "companyId" integer,
-    gender character varying,
-    code character varying
-);
-
-
---
--- Name: products_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.products_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: products_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.products_id_seq OWNED BY public.products.id;
-
-
---
--- Name: role_permissions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.role_permissions (
-    id integer NOT NULL,
-    role_id integer NOT NULL,
-    permission_id integer NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: role_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.role_permissions_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: role_permissions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.role_permissions_id_seq OWNED BY public.role_permissions.id;
-
-
---
--- Name: roles; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.roles (
-    id integer NOT NULL,
-    company_id integer NOT NULL,
-    name character varying(100) NOT NULL,
-    description character varying(255),
-    is_system boolean DEFAULT false NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: roles_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.roles_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: roles_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.roles_id_seq OWNED BY public.roles.id;
-
-
---
--- Name: sessions; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.sessions (
-    id integer NOT NULL,
-    user_id integer NOT NULL,
-    company_id integer,
-    refresh_token_hash character varying NOT NULL,
-    revoked_at timestamp without time zone,
-    expires_at timestamp without time zone NOT NULL,
-    ip_address character varying,
-    user_agent character varying,
-    created_at timestamp without time zone DEFAULT now() NOT NULL
-);
-
-
---
--- Name: sessions_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.sessions_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: sessions_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.sessions_id_seq OWNED BY public.sessions.id;
-
-
---
--- Name: subcategories; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.subcategories (
-    id integer NOT NULL,
-    name character varying NOT NULL,
-    slug character varying NOT NULL,
-    description text,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp without time zone,
-    "categoryId" integer
-);
-
-
---
--- Name: subcategories_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.subcategories_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: subcategories_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.subcategories_id_seq OWNED BY public.subcategories.id;
-
-
---
--- Name: table; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public."table" (
-    id integer NOT NULL,
-    number character varying,
-    state character varying,
-    capacity integer NOT NULL,
-    "isActive" boolean NOT NULL,
-    "companyId" integer
-);
-
-
---
--- Name: table_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.table_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: table_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.table_id_seq OWNED BY public."table".id;
-
-
---
--- Name: users; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.users (
-    id integer NOT NULL,
-    email character varying NOT NULL,
-    password_hash character varying NOT NULL,
-    first_name character varying,
-    last_name character varying,
-    phone character varying,
-    is_active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone DEFAULT now() NOT NULL,
-    updated_at timestamp without time zone DEFAULT now() NOT NULL,
-    deleted_at timestamp without time zone
-);
-
-
---
--- Name: users_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.users_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: users_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.users_id_seq OWNED BY public.users.id;
-
-
---
--- Name: whatsapp_log; Type: TABLE; Schema: public; Owner: -
---
-
-CREATE TABLE public.whatsapp_log (
-    id integer NOT NULL,
-    phone character varying NOT NULL,
-    status character varying DEFAULT 'PENDING'::character varying NOT NULL,
-    "sentAt" timestamp without time zone DEFAULT now() NOT NULL,
-    "orderId" integer
-);
-
-
---
--- Name: whatsapp_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
---
-
-CREATE SEQUENCE public.whatsapp_log_id_seq
-    AS integer
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1;
-
-
---
--- Name: whatsapp_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
---
-
-ALTER SEQUENCE public.whatsapp_log_id_seq OWNED BY public.whatsapp_log.id;
-
-
---
--- Name: cartas id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cartas ALTER COLUMN id SET DEFAULT nextval('public.cartas_id_seq'::regclass);
-
-
---
--- Name: cash id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash ALTER COLUMN id SET DEFAULT nextval('public.cash_id_seq'::regclass);
-
-
---
--- Name: cash_movement id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash_movement ALTER COLUMN id SET DEFAULT nextval('public.cash_movement_id_seq'::regclass);
-
-
---
--- Name: categories id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.categories ALTER COLUMN id SET DEFAULT nextval('public.categories_id_seq'::regclass);
-
-
---
--- Name: client id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.client ALTER COLUMN id SET DEFAULT nextval('public.client_id_seq'::regclass);
-
-
---
--- Name: companies id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.companies ALTER COLUMN id SET DEFAULT nextval('public.companies_id_seq'::regclass);
-
-
---
--- Name: document id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.document ALTER COLUMN id SET DEFAULT nextval('public.document_id_seq'::regclass);
-
-
---
--- Name: invoice id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.invoice ALTER COLUMN id SET DEFAULT nextval('public.invoice_id_seq'::regclass);
-
-
---
--- Name: membership_roles id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.membership_roles ALTER COLUMN id SET DEFAULT nextval('public.membership_roles_id_seq'::regclass);
-
-
---
--- Name: memberships id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.memberships ALTER COLUMN id SET DEFAULT nextval('public.memberships_id_seq'::regclass);
-
-
---
--- Name: menu_permissions id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menu_permissions ALTER COLUMN id SET DEFAULT nextval('public.menu_permissions_id_seq'::regclass);
-
-
---
--- Name: menus id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menus ALTER COLUMN id SET DEFAULT nextval('public.menus_id_seq'::regclass);
-
-
---
--- Name: migrations id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.migrations_id_seq'::regclass);
-
-
---
--- Name: order id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order" ALTER COLUMN id SET DEFAULT nextval('public.order_id_seq'::regclass);
-
-
---
--- Name: order_detail id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.order_detail ALTER COLUMN id SET DEFAULT nextval('public.order_detail_id_seq'::regclass);
-
-
---
--- Name: password_resets id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_resets ALTER COLUMN id SET DEFAULT nextval('public.password_resets_id_seq'::regclass);
-
-
---
--- Name: payment id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment ALTER COLUMN id SET DEFAULT nextval('public.payment_id_seq'::regclass);
-
-
---
--- Name: permissions id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permissions ALTER COLUMN id SET DEFAULT nextval('public.permissions_id_seq'::regclass);
-
-
---
--- Name: product_images id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_images ALTER COLUMN id SET DEFAULT nextval('public.product_images_id_seq'::regclass);
-
-
---
--- Name: product_variants id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_variants ALTER COLUMN id SET DEFAULT nextval('public.product_variants_id_seq'::regclass);
-
-
---
--- Name: products id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.products ALTER COLUMN id SET DEFAULT nextval('public.products_id_seq'::regclass);
-
-
---
--- Name: role_permissions id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.role_permissions ALTER COLUMN id SET DEFAULT nextval('public.role_permissions_id_seq'::regclass);
-
-
---
--- Name: roles id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.roles ALTER COLUMN id SET DEFAULT nextval('public.roles_id_seq'::regclass);
-
-
---
--- Name: sessions id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.sessions ALTER COLUMN id SET DEFAULT nextval('public.sessions_id_seq'::regclass);
-
-
---
--- Name: subcategories id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.subcategories ALTER COLUMN id SET DEFAULT nextval('public.subcategories_id_seq'::regclass);
-
-
---
--- Name: table id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."table" ALTER COLUMN id SET DEFAULT nextval('public.table_id_seq'::regclass);
-
-
---
--- Name: users id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users ALTER COLUMN id SET DEFAULT nextval('public.users_id_seq'::regclass);
-
-
---
--- Name: whatsapp_log id; Type: DEFAULT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.whatsapp_log ALTER COLUMN id SET DEFAULT nextval('public.whatsapp_log_id_seq'::regclass);
-
-
---
--- Data for Name: carta_products; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.carta_products (carta_id, product_id) FROM stdin;
+COPY public.companies (id, name, legal_name, document_number, status, created_at, updated_at, address, phone, email, logo_url) FROM stdin;
+1	Yah Solutions	YAH SAC	\N	ACTIVE	2026-06-18 00:08:18.456732	2026-07-24 15:16:15.497197	\N	\N	\N	\N
+15	Juguería Sinai	Juguería Sinai S.A.C.	102030102030	ACTIVE	2026-07-24 14:39:31.820096	2026-07-24 15:16:19.940664	av, samaria 325	907430742	jugueriasinai@gmail.com	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6pCJR2hRKPUh7RWx7gV5iY9YS4K4SzKLZwNWaUbSVRr2zTE6fTrlOYug&s=10
 \.
 
 
@@ -1256,23 +65,6 @@ COPY public.carta_products (carta_id, product_id) FROM stdin;
 
 COPY public.cartas (id, name, description, is_active, created_at, updated_at, "companyId") FROM stdin;
 1	Carta		t	2026-07-24 19:22:30.915693	2026-07-25 15:56:04.56658	1
-\.
-
-
---
--- Data for Name: cash; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.cash (id, fecha_apertura, fecha_cierre, monto_apertura, monto_cierre, "userId", "companyId") FROM stdin;
-7	2026-07-25 15:48:57.147309	\N	100.00	\N	14	15
-\.
-
-
---
--- Data for Name: cash_movement; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.cash_movement (id, type, monto, descripcion, fecha, "cashId") FROM stdin;
 \.
 
 
@@ -1291,213 +83,6 @@ COPY public.categories (id, name, slug, description, "isActive", created_at, upd
 38	Combitos	combitos	Combos de desayuno y merienda	t	2026-08-17 23:33:05.561794	2026-08-17 23:33:05.561794	\N	15
 39	Ensaladas	ensaladas	Ensaladas frescas	t	2026-08-17 23:33:05.683127	2026-08-17 23:33:05.683127	\N	15
 40	Helados	helados	Helados y postres	t	2026-08-17 23:33:05.744986	2026-08-17 23:33:05.744986	\N	15
-\.
-
-
---
--- Data for Name: client; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.client (id, nombre, type_document, number_document) FROM stdin;
-\.
-
-
---
--- Data for Name: companies; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.companies (id, name, legal_name, document_number, status, created_at, updated_at, address, phone, email, logo_url) FROM stdin;
-1	Yah Solutions	YAH SAC	\N	ACTIVE	2026-06-18 00:08:18.456732	2026-07-24 15:16:15.497197	\N	\N	\N	\N
-15	Juguería Sinai	Juguería Sinai S.A.C.	102030102030	ACTIVE	2026-07-24 14:39:31.820096	2026-07-24 15:16:19.940664	av, samaria 325	907430742	jugueriasinai@gmail.com	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQ6pCJR2hRKPUh7RWx7gV5iY9YS4K4SzKLZwNWaUbSVRr2zTE6fTrlOYug&s=10
-\.
-
-
---
--- Data for Name: document; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.document (id, type, "documentNumber", "clientName", "pdfUrl", "createdAt", "orderId") FROM stdin;
-\.
-
-
---
--- Data for Name: invoice; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.invoice (id, type, serie, number, total, state_sunat, date, "clientId") FROM stdin;
-\.
-
-
---
--- Data for Name: membership_roles; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.membership_roles (id, membership_id, role_id, created_at) FROM stdin;
-19	1	1	2026-06-18 00:08:18.729901
-27	16	18	2026-07-24 14:39:31.820096
-\.
-
-
---
--- Data for Name: memberships; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.memberships (id, user_id, company_id, status, is_owner, created_at, updated_at) FROM stdin;
-1	1	1	ACTIVE	f	2026-06-18 00:08:18.484817	2026-06-18 00:08:18.484817
-16	14	15	ACTIVE	f	2026-07-24 14:39:31.820096	2026-07-24 14:39:31.820096
-\.
-
-
---
--- Data for Name: menu_permissions; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.menu_permissions (id, menu_id, permission_id, created_at) FROM stdin;
-\.
-
-
---
--- Data for Name: menus; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.menus (id, label, icon, path, parent_id, company_id, "order", is_active, created_at, updated_at, type) FROM stdin;
-129	Dashboard	layout-dashboard	/admin/pos-dashboard	\N	15	1	t	2026-07-25 16:42:32.573326	2026-07-25 16:42:32.573326	menu
-130	PUNTO DE VENTA	shopping-cart	\N	\N	15	2	t	2026-07-25 16:42:32.575784	2026-07-25 16:42:32.575784	submenu
-131	Caja	\N	/admin/pos-caja	130	15	1	t	2026-07-25 16:42:32.578099	2026-07-25 16:42:32.578099	menu
-132	Facturación	\N	/admin/pos-facturacion	130	15	2	t	2026-07-25 16:42:32.580093	2026-07-25 16:42:32.580093	menu
-133	Órdenes	\N	/admin/pos-historial	130	15	3	t	2026-07-25 16:42:32.582907	2026-07-25 16:42:32.582907	menu
-134	Cocina	\N	/admin/pos-cocina	130	15	4	t	2026-07-25 16:42:32.584979	2026-07-25 16:42:32.584979	menu
-135	Nuevo Pedido	\N	/admin/pos-pedidos	130	15	5	t	2026-07-25 16:42:32.587061	2026-07-25 16:42:32.587061	menu
-136	Mesas	\N	/admin/pos-mesas	130	15	6	t	2026-07-25 16:42:32.58945	2026-07-25 16:42:32.58945	menu
-137	CATÁLOGO	book-open	\N	\N	15	3	t	2026-07-25 16:42:32.591711	2026-07-25 16:42:32.591711	submenu
-138	Cartas	\N	/admin/productos	137	15	1	t	2026-07-25 16:42:32.594084	2026-07-25 16:42:32.594084	menu
-139	Productos	\N	/admin/catalogo	137	15	2	t	2026-07-25 16:42:32.596239	2026-07-25 16:42:32.596239	menu
-140	CONFIGURACIÓN	settings	\N	\N	15	4	t	2026-07-25 16:42:32.59878	2026-07-25 16:42:32.59878	submenu
-141	Roles	\N	/admin/roles	140	15	1	t	2026-07-25 16:42:32.601254	2026-07-25 16:42:32.601254	menu
-142	Usuarios	\N	/admin/usuario	140	15	2	t	2026-07-25 16:42:32.603433	2026-07-25 16:42:32.603433	menu
-143	SUPER ADMIN	\N	\N	\N	1	1	t	2026-07-25 17:18:38.117982	2026-07-25 17:18:38.117982	submenu
-144	Super Dashboard	\N	/admin/super-dashboard	143	1	1	t	2026-07-25 17:18:38.12334	2026-07-25 17:18:38.12334	menu
-145	Empresas	\N	/admin/aplicaciones	143	1	2	t	2026-07-25 17:18:38.125799	2026-07-25 17:18:38.125799	menu
-146	Roles Globales	\N	/admin/roles	143	1	3	t	2026-07-25 17:18:38.128067	2026-07-25 17:18:38.128067	menu
-147	Usuarios Globales	\N	/admin/usuario	143	1	4	t	2026-07-25 17:18:38.130683	2026-07-25 17:18:38.130683	menu
-\.
-
-
---
--- Data for Name: migrations; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.migrations (id, "timestamp", name) FROM stdin;
-1	1768788525837	InitSchema1768788525837
-2	1768790590097	InitSchema1768790590097
-3	1768790869048	InitSchema1768790869048
-4	1768791073035	InitSchema1768791073035
-5	1768791173139	InitSchema1768791173139
-6	1769293434076	InitSchema1769293434076
-7	1769293661647	InitSchema1769293661647
-8	1769293806737	InitSchema1769293806737
-9	1775105483730	InitSchema1775105483730
-10	1775164577034	InitSchema1775164577034
-11	1775236247030	InitSchema1775236247030
-12	1775857179959	InitSchema1775857179959
-13	1775863709590	InitSchema1775863709590
-14	1776044389637	InitSchema1776044389637
-15	1776044737055	InitSchema1776044737055
-16	1777074049230	InitSchema1777074049230
-17	1778300863325	InitSchema1778300863325
-18	1778303924439	InitSchema1778303924439
-19	1779473142490	InitSchema1779473142490
-20	1779477128521	InitSchema1779477128521
-22	1779936587280	InitSchema1779936587280
-23	1782069666806	AddCompanyToOrder1782069666806
-24	1782409625693	InitSchema1782409625693
-25	1782409733757	AddBillingWhatsapp1782409733757
-26	1782753690099	AddClientName1782753690099
-27	1782756654758	AddCompanyFields1782756654758
-28	1784923156175	InitSchema1784923156175
-29	1784936375230	CartaEntity1784936375230
-30	1787100000000	SlugUniquePerCompany1787100000000
-\.
-
-
---
--- Data for Name: order; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public."order" (id, state, fecha, type, "tableId", "userId", "clientId", total, "companyId", "clientName") FROM stdin;
-89	ABIERTO	2026-08-17 23:50:41.429167	RECOGER	\N	14	\N	26	15	\N
-90	ABIERTO	2026-08-17 23:51:40.175115	RECOGER	\N	14	\N	6	15	\N
-91	ABIERTO	2026-08-17 23:54:03.819417	RECOGER	\N	14	\N	6	15	\N
-\.
-
-
---
--- Data for Name: order_detail; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.order_detail (id, quantity, unit_price, subtotal, "orderId", "productId", state, created_at) FROM stdin;
-197	1	10	10	89	182	PENDIENTE	2026-08-17 23:50:41.46968
-198	2	8	16	89	143	PENDIENTE	2026-08-17 23:50:41.485319
-199	1	6	6	90	137	PENDIENTE	2026-08-17 23:51:40.190564
-200	1	6	6	91	136	PENDIENTE	2026-08-17 23:54:03.838637
-\.
-
-
---
--- Data for Name: password_resets; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.password_resets (id, user_id, expires_at, created_at, token_hash, used_at) FROM stdin;
-\.
-
-
---
--- Data for Name: payment; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.payment (id, method, amount, "orderId") FROM stdin;
-\.
-
-
---
--- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.permissions (id, name, code, description, created_at) FROM stdin;
-79	Ver Empresas	companies.view	Ver todas las empresas	2026-06-18 00:08:18.442116
-80	Gestionar Empresas	companies.manage	Crear, editar, deshabilitar	2026-06-18 00:08:18.442116
-81	Super Admin	system.admin	Acceso total	2026-06-18 00:08:18.442116
-82	Ver Dashboard	dashboard.view	Ver métricas y dashboard	2026-06-18 00:08:18.442116
-83	Caja	pos.caja	Abrir, cerrar, cobrar	2026-06-18 00:08:18.442116
-84	Mesas	pos.mesas	Atender mesas, comandas	2026-06-18 00:08:18.442116
-85	Ver Catálogo	inventory.view	Ver productos	2026-06-18 00:08:18.442116
-86	Gestionar Catálogo	inventory.manage	Crear productos, categorías	2026-06-18 00:08:18.442116
-87	Gestionar Usuarios	users.manage	Administrar personal	2026-06-18 00:08:18.442116
-88	Gestionar Roles	roles.manage	Administrar roles	2026-06-18 00:08:18.442116
-89	Pedidos	pos.pedidos	Gestionar pedidos (delivery, recojo)	2026-06-23 18:59:21.047906
-90	Cocina	pos.cocina	Pantalla de preparación	2026-06-23 18:59:21.066865
-91	Historial	pos.historial	Ver historial de ventas	2026-07-16 07:30:06.178433
-92	Facturación	pos.facturacion	Gestionar facturación electrónica	2026-07-16 07:30:06.224378
-93	Reportes	pos.reportes	Ver reportes del POS	2026-07-16 07:30:06.228364
-94	Productos	inventory.productos	Gestionar productos	2026-07-16 07:30:06.24557
-95	Categorías	inventory.categorias	Gestionar categorías	2026-07-16 07:30:06.260723
-96	Clientes	inventory.clientes	Gestionar clientes	2026-07-16 07:30:06.27454
-\.
-
-
---
--- Data for Name: product_images; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.product_images (id, url, "isMain", "productId") FROM stdin;
-\.
-
-
---
--- Data for Name: product_variants; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.product_variants (id, name, sku, price, stock, attributes, "productId") FROM stdin;
 \.
 
 
@@ -1577,6 +162,257 @@ COPY public.products (id, name, slug, description, short_description, is_active,
 
 
 --
+-- Data for Name: carta_products; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.carta_products (carta_id, product_id) FROM stdin;
+\.
+
+
+--
+-- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.users (id, email, password_hash, first_name, last_name, phone, is_active, created_at, updated_at, deleted_at) FROM stdin;
+1	superadmin@yah.com	admin	Samuel	Admin	\N	t	2026-06-18 00:08:18.465403	2026-06-18 00:08:18.465403	\N
+14	jugueriasinai@gmail.com	admin123	Admin	\N	\N	t	2026-07-24 14:39:31.820096	2026-07-24 14:39:31.820096	\N
+\.
+
+
+--
+-- Data for Name: cash; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.cash (id, fecha_apertura, fecha_cierre, monto_apertura, monto_cierre, "userId", "companyId") FROM stdin;
+7	2026-07-25 15:48:57.147309	\N	100.00	\N	14	15
+\.
+
+
+--
+-- Data for Name: cash_movement; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.cash_movement (id, type, monto, descripcion, fecha, "cashId") FROM stdin;
+\.
+
+
+--
+-- Data for Name: client; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.client (id, nombre, type_document, number_document) FROM stdin;
+\.
+
+
+--
+-- Data for Name: table; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public."table" (id, number, state, capacity, "isActive", "companyId") FROM stdin;
+21	Mesa 1	available	4	t	15
+\.
+
+
+--
+-- Data for Name: order; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public."order" (id, state, fecha, type, "tableId", "userId", "clientId", total, "companyId", "clientName") FROM stdin;
+89	ABIERTO	2026-08-17 23:50:41.429167	RECOGER	\N	14	\N	26	15	\N
+90	ABIERTO	2026-08-17 23:51:40.175115	RECOGER	\N	14	\N	6	15	\N
+91	ABIERTO	2026-08-17 23:54:03.819417	RECOGER	\N	14	\N	6	15	\N
+\.
+
+
+--
+-- Data for Name: document; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.document (id, type, "documentNumber", "clientName", "pdfUrl", "createdAt", "orderId") FROM stdin;
+\.
+
+
+--
+-- Data for Name: invoice; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.invoice (id, type, serie, number, total, state_sunat, date, "clientId") FROM stdin;
+\.
+
+
+--
+-- Data for Name: memberships; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.memberships (id, user_id, company_id, status, is_owner, created_at, updated_at) FROM stdin;
+1	1	1	ACTIVE	f	2026-06-18 00:08:18.484817	2026-06-18 00:08:18.484817
+16	14	15	ACTIVE	f	2026-07-24 14:39:31.820096	2026-07-24 14:39:31.820096
+\.
+
+
+--
+-- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.roles (id, company_id, name, description, is_system, created_at) FROM stdin;
+1	1	SaaS Super Admin	Administrador global	f	2026-06-18 00:08:18.504825
+18	15	Tenant Admin	Dueño de sucursal	t	2026-07-24 14:39:31.820096
+\.
+
+
+--
+-- Data for Name: membership_roles; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.membership_roles (id, membership_id, role_id, created_at) FROM stdin;
+19	1	1	2026-06-18 00:08:18.729901
+27	16	18	2026-07-24 14:39:31.820096
+\.
+
+
+--
+-- Data for Name: menus; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.menus (id, label, icon, path, parent_id, company_id, "order", is_active, created_at, updated_at, type) FROM stdin;
+129	Dashboard	layout-dashboard	/admin/pos-dashboard	\N	15	1	t	2026-07-25 16:42:32.573326	2026-07-25 16:42:32.573326	menu
+130	PUNTO DE VENTA	shopping-cart	\N	\N	15	2	t	2026-07-25 16:42:32.575784	2026-07-25 16:42:32.575784	submenu
+131	Caja	\N	/admin/pos-caja	130	15	1	t	2026-07-25 16:42:32.578099	2026-07-25 16:42:32.578099	menu
+132	Facturación	\N	/admin/pos-facturacion	130	15	2	t	2026-07-25 16:42:32.580093	2026-07-25 16:42:32.580093	menu
+133	Órdenes	\N	/admin/pos-historial	130	15	3	t	2026-07-25 16:42:32.582907	2026-07-25 16:42:32.582907	menu
+134	Cocina	\N	/admin/pos-cocina	130	15	4	t	2026-07-25 16:42:32.584979	2026-07-25 16:42:32.584979	menu
+135	Nuevo Pedido	\N	/admin/pos-pedidos	130	15	5	t	2026-07-25 16:42:32.587061	2026-07-25 16:42:32.587061	menu
+136	Mesas	\N	/admin/pos-mesas	130	15	6	t	2026-07-25 16:42:32.58945	2026-07-25 16:42:32.58945	menu
+137	CATÁLOGO	book-open	\N	\N	15	3	t	2026-07-25 16:42:32.591711	2026-07-25 16:42:32.591711	submenu
+138	Cartas	\N	/admin/productos	137	15	1	t	2026-07-25 16:42:32.594084	2026-07-25 16:42:32.594084	menu
+139	Productos	\N	/admin/catalogo	137	15	2	t	2026-07-25 16:42:32.596239	2026-07-25 16:42:32.596239	menu
+140	CONFIGURACIÓN	settings	\N	\N	15	4	t	2026-07-25 16:42:32.59878	2026-07-25 16:42:32.59878	submenu
+141	Roles	\N	/admin/roles	140	15	1	t	2026-07-25 16:42:32.601254	2026-07-25 16:42:32.601254	menu
+142	Usuarios	\N	/admin/usuario	140	15	2	t	2026-07-25 16:42:32.603433	2026-07-25 16:42:32.603433	menu
+143	SUPER ADMIN	\N	\N	\N	1	1	t	2026-07-25 17:18:38.117982	2026-07-25 17:18:38.117982	submenu
+144	Super Dashboard	\N	/admin/super-dashboard	143	1	1	t	2026-07-25 17:18:38.12334	2026-07-25 17:18:38.12334	menu
+145	Empresas	\N	/admin/aplicaciones	143	1	2	t	2026-07-25 17:18:38.125799	2026-07-25 17:18:38.125799	menu
+146	Roles Globales	\N	/admin/roles	143	1	3	t	2026-07-25 17:18:38.128067	2026-07-25 17:18:38.128067	menu
+147	Usuarios Globales	\N	/admin/usuario	143	1	4	t	2026-07-25 17:18:38.130683	2026-07-25 17:18:38.130683	menu
+\.
+
+
+--
+-- Data for Name: permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.permissions (id, name, code, description, created_at) FROM stdin;
+79	Ver Empresas	companies.view	Ver todas las empresas	2026-06-18 00:08:18.442116
+80	Gestionar Empresas	companies.manage	Crear, editar, deshabilitar	2026-06-18 00:08:18.442116
+81	Super Admin	system.admin	Acceso total	2026-06-18 00:08:18.442116
+82	Ver Dashboard	dashboard.view	Ver métricas y dashboard	2026-06-18 00:08:18.442116
+83	Caja	pos.caja	Abrir, cerrar, cobrar	2026-06-18 00:08:18.442116
+84	Mesas	pos.mesas	Atender mesas, comandas	2026-06-18 00:08:18.442116
+85	Ver Catálogo	inventory.view	Ver productos	2026-06-18 00:08:18.442116
+86	Gestionar Catálogo	inventory.manage	Crear productos, categorías	2026-06-18 00:08:18.442116
+87	Gestionar Usuarios	users.manage	Administrar personal	2026-06-18 00:08:18.442116
+88	Gestionar Roles	roles.manage	Administrar roles	2026-06-18 00:08:18.442116
+89	Pedidos	pos.pedidos	Gestionar pedidos (delivery, recojo)	2026-06-23 18:59:21.047906
+90	Cocina	pos.cocina	Pantalla de preparación	2026-06-23 18:59:21.066865
+91	Historial	pos.historial	Ver historial de ventas	2026-07-16 07:30:06.178433
+92	Facturación	pos.facturacion	Gestionar facturación electrónica	2026-07-16 07:30:06.224378
+93	Reportes	pos.reportes	Ver reportes del POS	2026-07-16 07:30:06.228364
+94	Productos	inventory.productos	Gestionar productos	2026-07-16 07:30:06.24557
+95	Categorías	inventory.categorias	Gestionar categorías	2026-07-16 07:30:06.260723
+96	Clientes	inventory.clientes	Gestionar clientes	2026-07-16 07:30:06.27454
+\.
+
+
+--
+-- Data for Name: menu_permissions; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.menu_permissions (id, menu_id, permission_id, created_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: migrations; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.migrations (id, "timestamp", name) FROM stdin;
+1	1768788525837	InitSchema1768788525837
+2	1768790590097	InitSchema1768790590097
+3	1768790869048	InitSchema1768790869048
+4	1768791073035	InitSchema1768791073035
+5	1768791173139	InitSchema1768791173139
+6	1769293434076	InitSchema1769293434076
+7	1769293661647	InitSchema1769293661647
+8	1769293806737	InitSchema1769293806737
+9	1775105483730	InitSchema1775105483730
+10	1775164577034	InitSchema1775164577034
+11	1775236247030	InitSchema1775236247030
+12	1775857179959	InitSchema1775857179959
+13	1775863709590	InitSchema1775863709590
+14	1776044389637	InitSchema1776044389637
+15	1776044737055	InitSchema1776044737055
+16	1777074049230	InitSchema1777074049230
+17	1778300863325	InitSchema1778300863325
+18	1778303924439	InitSchema1778303924439
+19	1779473142490	InitSchema1779473142490
+20	1779477128521	InitSchema1779477128521
+22	1779936587280	InitSchema1779936587280
+23	1782069666806	AddCompanyToOrder1782069666806
+24	1782409625693	InitSchema1782409625693
+25	1782409733757	AddBillingWhatsapp1782409733757
+26	1782753690099	AddClientName1782753690099
+27	1782756654758	AddCompanyFields1782756654758
+28	1784923156175	InitSchema1784923156175
+29	1784936375230	CartaEntity1784936375230
+30	1787100000000	SlugUniquePerCompany1787100000000
+\.
+
+
+--
+-- Data for Name: order_detail; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.order_detail (id, quantity, unit_price, subtotal, "orderId", "productId", state, created_at) FROM stdin;
+197	1	10	10	89	182	PENDIENTE	2026-08-17 23:50:41.46968
+198	2	8	16	89	143	PENDIENTE	2026-08-17 23:50:41.485319
+199	1	6	6	90	137	PENDIENTE	2026-08-17 23:51:40.190564
+200	1	6	6	91	136	PENDIENTE	2026-08-17 23:54:03.838637
+\.
+
+
+--
+-- Data for Name: password_resets; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.password_resets (id, user_id, expires_at, created_at, token_hash, used_at) FROM stdin;
+\.
+
+
+--
+-- Data for Name: payment; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.payment (id, method, amount, "orderId") FROM stdin;
+\.
+
+
+--
+-- Data for Name: product_images; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.product_images (id, url, "isMain", "productId") FROM stdin;
+\.
+
+
+--
+-- Data for Name: product_variants; Type: TABLE DATA; Schema: public; Owner: -
+--
+
+COPY public.product_variants (id, name, sku, price, stock, attributes, "productId") FROM stdin;
+\.
+
+
+--
 -- Data for Name: role_permissions; Type: TABLE DATA; Schema: public; Owner: -
 --
 
@@ -1608,16 +444,6 @@ COPY public.role_permissions (id, role_id, permission_id, created_at) FROM stdin
 236	18	96	2026-07-24 14:39:31.820096
 160	1	89	2026-06-23 18:59:21.063764
 162	1	90	2026-06-23 18:59:21.071765
-\.
-
-
---
--- Data for Name: roles; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.roles (id, company_id, name, description, is_system, created_at) FROM stdin;
-1	1	SaaS Super Admin	Administrador global	f	2026-06-18 00:08:18.504825
-18	15	Tenant Admin	Dueño de sucursal	t	2026-07-24 14:39:31.820096
 \.
 
 
@@ -1722,25 +548,6 @@ COPY public.sessions (id, user_id, company_id, refresh_token_hash, revoked_at, e
 --
 
 COPY public.subcategories (id, name, slug, description, is_active, created_at, updated_at, deleted_at, "categoryId") FROM stdin;
-\.
-
-
---
--- Data for Name: table; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public."table" (id, number, state, capacity, "isActive", "companyId") FROM stdin;
-21	Mesa 1	available	4	t	15
-\.
-
-
---
--- Data for Name: users; Type: TABLE DATA; Schema: public; Owner: -
---
-
-COPY public.users (id, email, password_hash, first_name, last_name, phone, is_active, created_at, updated_at, deleted_at) FROM stdin;
-1	superadmin@yah.com	admin	Samuel	Admin	\N	t	2026-06-18 00:08:18.465403	2026-06-18 00:08:18.465403	\N
-14	jugueriasinai@gmail.com	admin123	Admin	\N	\N	t	2026-07-24 14:39:31.820096	2026-07-24 14:39:31.820096	\N
 \.
 
 
@@ -1949,617 +756,8 @@ SELECT pg_catalog.setval('public.whatsapp_log_id_seq', 12, true);
 
 
 --
--- Name: products PK_0806c755e0aca124e67c0cf6d7d; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.products
-    ADD CONSTRAINT "PK_0806c755e0aca124e67c0cf6d7d" PRIMARY KEY (id);
-
-
---
--- Name: order_detail PK_0afbab1fa98e2fb0be8e74f6b38; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.order_detail
-    ADD CONSTRAINT "PK_0afbab1fa98e2fb0be8e74f6b38" PRIMARY KEY (id);
-
-
---
--- Name: order PK_1031171c13130102495201e3e20; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order"
-    ADD CONSTRAINT "PK_1031171c13130102495201e3e20" PRIMARY KEY (id);
-
-
---
--- Name: invoice PK_15d25c200d9bcd8a33f698daf18; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.invoice
-    ADD CONSTRAINT "PK_15d25c200d9bcd8a33f698daf18" PRIMARY KEY (id);
-
-
---
--- Name: product_images PK_1974264ea7265989af8392f63a1; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_images
-    ADD CONSTRAINT "PK_1974264ea7265989af8392f63a1" PRIMARY KEY (id);
-
-
---
--- Name: categories PK_24dbc6126a28ff948da33e97d3b; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.categories
-    ADD CONSTRAINT "PK_24dbc6126a28ff948da33e97d3b" PRIMARY KEY (id);
-
-
---
--- Name: product_variants PK_281e3f2c55652d6a22c0aa59fd7; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_variants
-    ADD CONSTRAINT "PK_281e3f2c55652d6a22c0aa59fd7" PRIMARY KEY (id);
-
-
---
--- Name: table PK_28914b55c485fc2d7a101b1b2a4; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."table"
-    ADD CONSTRAINT "PK_28914b55c485fc2d7a101b1b2a4" PRIMARY KEY (id);
-
-
---
--- Name: membership_roles PK_29085525c53a6d0b695d8e0f6ec; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.membership_roles
-    ADD CONSTRAINT "PK_29085525c53a6d0b695d8e0f6ec" PRIMARY KEY (id);
-
-
---
--- Name: sessions PK_3238ef96f18b355b671619111bc; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.sessions
-    ADD CONSTRAINT "PK_3238ef96f18b355b671619111bc" PRIMARY KEY (id);
-
-
---
--- Name: menus PK_3fec3d93327f4538e0cbd4349c4; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menus
-    ADD CONSTRAINT "PK_3fec3d93327f4538e0cbd4349c4" PRIMARY KEY (id);
-
-
---
--- Name: password_resets PK_4816377aa98211c1de34469e742; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_resets
-    ADD CONSTRAINT "PK_4816377aa98211c1de34469e742" PRIMARY KEY (id);
-
-
---
--- Name: cash PK_4c783e1bd52fcdfacfb74499a13; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash
-    ADD CONSTRAINT "PK_4c783e1bd52fcdfacfb74499a13" PRIMARY KEY (id);
-
-
---
--- Name: cash_movement PK_66bd739ff97dd3242e7d53a2780; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash_movement
-    ADD CONSTRAINT "PK_66bd739ff97dd3242e7d53a2780" PRIMARY KEY (id);
-
-
---
--- Name: subcategories PK_793ef34ad0a3f86f09d4837007c; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.subcategories
-    ADD CONSTRAINT "PK_793ef34ad0a3f86f09d4837007c" PRIMARY KEY (id);
-
-
---
--- Name: role_permissions PK_84059017c90bfcb701b8fa42297; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.role_permissions
-    ADD CONSTRAINT "PK_84059017c90bfcb701b8fa42297" PRIMARY KEY (id);
-
-
---
--- Name: whatsapp_log PK_875964353bf33d4d0841a07511d; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.whatsapp_log
-    ADD CONSTRAINT "PK_875964353bf33d4d0841a07511d" PRIMARY KEY (id);
-
-
---
--- Name: migrations PK_8c82d7f526340ab734260ea46be; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.migrations
-    ADD CONSTRAINT "PK_8c82d7f526340ab734260ea46be" PRIMARY KEY (id);
-
-
---
--- Name: permissions PK_920331560282b8bd21bb02290df; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permissions
-    ADD CONSTRAINT "PK_920331560282b8bd21bb02290df" PRIMARY KEY (id);
-
-
---
--- Name: menu_permissions PK_921ea2077a3bafc7b1eb5010f3c; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menu_permissions
-    ADD CONSTRAINT "PK_921ea2077a3bafc7b1eb5010f3c" PRIMARY KEY (id);
-
-
---
--- Name: client PK_96da49381769303a6515a8785c7; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.client
-    ADD CONSTRAINT "PK_96da49381769303a6515a8785c7" PRIMARY KEY (id);
-
-
---
--- Name: cartas PK_b9165686b2aa5de35ebffefed47; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cartas
-    ADD CONSTRAINT "PK_b9165686b2aa5de35ebffefed47" PRIMARY KEY (id);
-
-
---
--- Name: roles PK_c1433d71a4838793a49dcad46ab; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.roles
-    ADD CONSTRAINT "PK_c1433d71a4838793a49dcad46ab" PRIMARY KEY (id);
-
-
---
--- Name: carta_products PK_e1816968a85b04939f22e18206d; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.carta_products
-    ADD CONSTRAINT "PK_e1816968a85b04939f22e18206d" PRIMARY KEY (carta_id, product_id);
-
-
---
--- Name: document PK_e57d3357f83f3cdc0acffc3d777; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.document
-    ADD CONSTRAINT "PK_e57d3357f83f3cdc0acffc3d777" PRIMARY KEY (id);
-
-
---
--- Name: payment PK_fcaec7df5adf9cac408c686b2ab; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment
-    ADD CONSTRAINT "PK_fcaec7df5adf9cac408c686b2ab" PRIMARY KEY (id);
-
-
---
--- Name: table UQ_5161a36734e9625e84a233dc7a8; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."table"
-    ADD CONSTRAINT "UQ_5161a36734e9625e84a233dc7a8" UNIQUE (number, "companyId");
-
-
---
--- Name: permissions UQ_8dad765629e83229da6feda1c1d; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.permissions
-    ADD CONSTRAINT "UQ_8dad765629e83229da6feda1c1d" UNIQUE (code);
-
-
---
--- Name: menu_permissions UQ_cc7e714530e1a7f89fcb31bc093; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menu_permissions
-    ADD CONSTRAINT "UQ_cc7e714530e1a7f89fcb31bc093" UNIQUE (menu_id, permission_id);
-
-
---
--- Name: companies companies_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.companies
-    ADD CONSTRAINT companies_pkey PRIMARY KEY (id);
-
-
---
--- Name: memberships memberships_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.memberships
-    ADD CONSTRAINT memberships_pkey PRIMARY KEY (id);
-
-
---
--- Name: users users_email_key; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_email_key UNIQUE (email);
-
-
---
--- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.users
-    ADD CONSTRAINT users_pkey PRIMARY KEY (id);
-
-
---
--- Name: IDX_323290a9239ad3d397ad78018e; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_323290a9239ad3d397ad78018e" ON public.password_resets USING btree (token_hash);
-
-
---
--- Name: IDX_5ad33eb652076e83281bb2e2b5; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_5ad33eb652076e83281bb2e2b5" ON public.carta_products USING btree (carta_id);
-
-
---
--- Name: IDX_67774e83362b9f334c727f53ca; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_67774e83362b9f334c727f53ca" ON public.carta_products USING btree (product_id);
-
-
---
--- Name: IDX_d6185b2849a1e4d0c067a57ca8; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE INDEX "IDX_d6185b2849a1e4d0c067a57ca8" ON public.sessions USING btree (refresh_token_hash);
-
-
---
--- Name: unique_category_slug_company; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX unique_category_slug_company ON public.categories USING btree (slug, "companyId");
-
-
---
--- Name: unique_product_slug_company; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX unique_product_slug_company ON public.products USING btree (slug, "companyId");
-
-
---
--- Name: unique_subcategory_slug_category; Type: INDEX; Schema: public; Owner: -
---
-
-CREATE UNIQUE INDEX unique_subcategory_slug_category ON public.subcategories USING btree (slug, "categoryId");
-
-
---
--- Name: menus FK_00ccc1ed4e9fc23bc1246269359; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menus
-    ADD CONSTRAINT "FK_00ccc1ed4e9fc23bc1246269359" FOREIGN KEY (parent_id) REFERENCES public.menus(id) ON DELETE CASCADE;
-
-
---
--- Name: sessions FK_085d540d9f418cfbdc7bd55bb19; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.sessions
-    ADD CONSTRAINT "FK_085d540d9f418cfbdc7bd55bb19" FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: cash FK_0b62468b4754595ebde7ab00e97; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash
-    ADD CONSTRAINT "FK_0b62468b4754595ebde7ab00e97" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: role_permissions FK_17022daf3f885f7d35423e9971e; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.role_permissions
-    ADD CONSTRAINT "FK_17022daf3f885f7d35423e9971e" FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE;
-
-
---
--- Name: role_permissions FK_178199805b901ccd220ab7740ec; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.role_permissions
-    ADD CONSTRAINT "FK_178199805b901ccd220ab7740ec" FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
-
-
---
--- Name: menu_permissions FK_1f17df0a84fd844e35f0d43a931; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menu_permissions
-    ADD CONSTRAINT "FK_1f17df0a84fd844e35f0d43a931" FOREIGN KEY (menu_id) REFERENCES public.menus(id) ON DELETE CASCADE;
-
-
---
--- Name: cartas FK_254585a922be11aa96e44a539a7; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cartas
-    ADD CONSTRAINT "FK_254585a922be11aa96e44a539a7" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: menu_permissions FK_3207bc82716bcbfde11b7bd78ef; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menu_permissions
-    ADD CONSTRAINT "FK_3207bc82716bcbfde11b7bd78ef" FOREIGN KEY (permission_id) REFERENCES public.permissions(id) ON DELETE CASCADE;
-
-
---
--- Name: cash FK_3bc8ef4eeb7de94401f62aa00ad; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash
-    ADD CONSTRAINT "FK_3bc8ef4eeb7de94401f62aa00ad" FOREIGN KEY ("userId") REFERENCES public.users(id);
-
-
---
--- Name: products FK_47942e65af8e4235d4045515f05; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.products
-    ADD CONSTRAINT "FK_47942e65af8e4235d4045515f05" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: roles FK_4bc1204a05dde26383e3955b0a1; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.roles
-    ADD CONSTRAINT "FK_4bc1204a05dde26383e3955b0a1" FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
-
-
---
--- Name: carta_products FK_5ad33eb652076e83281bb2e2b50; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.carta_products
-    ADD CONSTRAINT "FK_5ad33eb652076e83281bb2e2b50" FOREIGN KEY (carta_id) REFERENCES public.cartas(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- Name: carta_products FK_67774e83362b9f334c727f53ca1; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.carta_products
-    ADD CONSTRAINT "FK_67774e83362b9f334c727f53ca1" FOREIGN KEY (product_id) REFERENCES public.products(id);
-
-
---
--- Name: order FK_75c9ce255f89db219917013e0fc; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order"
-    ADD CONSTRAINT "FK_75c9ce255f89db219917013e0fc" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: cash_movement FK_779d4330d5999b9240a3b269116; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.cash_movement
-    ADD CONSTRAINT "FK_779d4330d5999b9240a3b269116" FOREIGN KEY ("cashId") REFERENCES public.cash(id);
-
-
---
--- Name: memberships FK_7c1e2fdfed4f6838e0c05ae5051; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.memberships
-    ADD CONSTRAINT "FK_7c1e2fdfed4f6838e0c05ae5051" FOREIGN KEY (user_id) REFERENCES public.users(id);
-
-
---
--- Name: menus FK_869614eeae77e632be2662c719a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.menus
-    ADD CONSTRAINT "FK_869614eeae77e632be2662c719a" FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
-
-
---
--- Name: order_detail FK_88850b85b38a8a2ded17a1f5369; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.order_detail
-    ADD CONSTRAINT "FK_88850b85b38a8a2ded17a1f5369" FOREIGN KEY ("orderId") REFERENCES public."order"(id);
-
-
---
--- Name: categories FK_92d9e96e1be5a0b3e94fddb892a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.categories
-    ADD CONSTRAINT "FK_92d9e96e1be5a0b3e94fddb892a" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: order FK_9b27855a9c2ade186e5c55d1ec3; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order"
-    ADD CONSTRAINT "FK_9b27855a9c2ade186e5c55d1ec3" FOREIGN KEY ("clientId") REFERENCES public.client(id);
-
-
---
--- Name: order_detail FK_a3647bd11aed3cf968c9ce9b835; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.order_detail
-    ADD CONSTRAINT "FK_a3647bd11aed3cf968c9ce9b835" FOREIGN KEY ("productId") REFERENCES public.products(id);
-
-
---
--- Name: order FK_a9757413db9333d4bb21a2a42aa; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order"
-    ADD CONSTRAINT "FK_a9757413db9333d4bb21a2a42aa" FOREIGN KEY ("tableId") REFERENCES public."table"(id);
-
-
---
--- Name: document FK_b1f9bff811a7a8cb07f28192e76; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.document
-    ADD CONSTRAINT "FK_b1f9bff811a7a8cb07f28192e76" FOREIGN KEY ("orderId") REFERENCES public."order"(id);
-
-
---
--- Name: product_images FK_b367708bf720c8dd62fc6833161; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_images
-    ADD CONSTRAINT "FK_b367708bf720c8dd62fc6833161" FOREIGN KEY ("productId") REFERENCES public.products(id);
-
-
---
--- Name: membership_roles FK_c625b47ba8734dafec257d918f7; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.membership_roles
-    ADD CONSTRAINT "FK_c625b47ba8734dafec257d918f7" FOREIGN KEY (role_id) REFERENCES public.roles(id) ON DELETE CASCADE;
-
-
---
--- Name: memberships FK_ca5b88fd94eb8b6d630d3e7f867; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.memberships
-    ADD CONSTRAINT "FK_ca5b88fd94eb8b6d630d3e7f867" FOREIGN KEY (company_id) REFERENCES public.companies(id);
-
-
---
--- Name: order FK_caabe91507b3379c7ba73637b84; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."order"
-    ADD CONSTRAINT "FK_caabe91507b3379c7ba73637b84" FOREIGN KEY ("userId") REFERENCES public.users(id);
-
-
---
--- Name: membership_roles FK_cee7bc65abd4c38c856f1361fd6; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.membership_roles
-    ADD CONSTRAINT "FK_cee7bc65abd4c38c856f1361fd6" FOREIGN KEY (membership_id) REFERENCES public.memberships(id) ON DELETE CASCADE;
-
-
---
--- Name: payment FK_d09d285fe1645cd2f0db811e293; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.payment
-    ADD CONSTRAINT "FK_d09d285fe1645cd2f0db811e293" FOREIGN KEY ("orderId") REFERENCES public."order"(id);
-
-
---
--- Name: subcategories FK_d1fe096726c3c5b8a500950e448; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.subcategories
-    ADD CONSTRAINT "FK_d1fe096726c3c5b8a500950e448" FOREIGN KEY ("categoryId") REFERENCES public.categories(id);
-
-
---
--- Name: table FK_e00fef47626ba6b2488fc03f64a; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public."table"
-    ADD CONSTRAINT "FK_e00fef47626ba6b2488fc03f64a" FOREIGN KEY ("companyId") REFERENCES public.companies(id);
-
-
---
--- Name: sessions FK_e6767e621b489943fdc7efbc481; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.sessions
-    ADD CONSTRAINT "FK_e6767e621b489943fdc7efbc481" FOREIGN KEY (company_id) REFERENCES public.companies(id) ON DELETE CASCADE;
-
-
---
--- Name: whatsapp_log FK_ebe6a386fd8e352954f830ba392; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.whatsapp_log
-    ADD CONSTRAINT "FK_ebe6a386fd8e352954f830ba392" FOREIGN KEY ("orderId") REFERENCES public."order"(id);
-
-
---
--- Name: invoice FK_f18e9b95fe80b1f554d1cb6c23b; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.invoice
-    ADD CONSTRAINT "FK_f18e9b95fe80b1f554d1cb6c23b" FOREIGN KEY ("clientId") REFERENCES public.client(id);
-
-
---
--- Name: product_variants FK_f515690c571a03400a9876600b5; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.product_variants
-    ADD CONSTRAINT "FK_f515690c571a03400a9876600b5" FOREIGN KEY ("productId") REFERENCES public.products(id);
-
-
---
--- Name: password_resets FK_f7a4c3bc48f24df007936d217be; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.password_resets
-    ADD CONSTRAINT "FK_f7a4c3bc48f24df007936d217be" FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
-
-
---
--- Name: products FK_ff56834e735fa78a15d0cf21926; Type: FK CONSTRAINT; Schema: public; Owner: -
---
-
-ALTER TABLE ONLY public.products
-    ADD CONSTRAINT "FK_ff56834e735fa78a15d0cf21926" FOREIGN KEY ("categoryId") REFERENCES public.categories(id);
-
-
---
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 3ihRMzIhJMLQ897MMJIsyPx8cIu04rpspUv67w8pk620qU4KwrTOngRbJlq3HXs
+\unrestrict MYnLjUzVfuUZBI5jPbSU8A0iQQNr6oTvnT9AP8deysREG2qkaPjuXZUV1zoN2eH
 
