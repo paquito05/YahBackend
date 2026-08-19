@@ -1,8 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
 import { IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
 
 export class CreatePaymentDto {
   @ApiProperty({ example: 1, description: 'ID del pedido' })
+  @Transform(({ value }) => Number(value))
   @IsNumber()
   orderId: number;
 

@@ -2,6 +2,7 @@ import {
   Injectable,
   InternalServerErrorException,
   NotFoundException,
+  ConflictException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -63,13 +64,13 @@ export class ProductsService {
       throw new NotFoundException('Empresa no encontrada');
     }
 
-    // Garantizar slug único
+    // Garantizar slug único dentro de la empresa
     let slug = productData.slug;
-    let existingProduct = await this.productRepository.findOneBy({ slug });
+    let existingProduct = await this.productRepository.findOneBy({ slug, company: { id: companyId } });
     let counter = 1;
     while (existingProduct) {
       slug = `${productData.slug}-${counter}`;
-      existingProduct = await this.productRepository.findOneBy({ slug });
+      existingProduct = await this.productRepository.findOneBy({ slug, company: { id: companyId } });
       counter++;
     }
     productData.slug = slug;
@@ -139,6 +140,17 @@ export class ProductsService {
       const company = await this.companyRepository.findOneBy({ id: companyId });
       if (!company) throw new NotFoundException('Empresa no encontrada');
       product.company = company;
+    }
+
+    if (productData.slug && productData.slug !== product.slug) {
+      const targetCompanyId = companyId || product.company?.id;
+      const exists = await this.productRepository.findOneBy({
+        slug: productData.slug,
+        company: { id: targetCompanyId },
+      });
+      if (exists) {
+        throw new ConflictException('El slug ya está en uso para esta empresa');
+      }
     }
 
     Object.assign(product, productData);

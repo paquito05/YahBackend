@@ -16,13 +16,6 @@ export class SubcategoryService {
   ) {}
 
   async create(dto: CreateSubcategoryDto) {
-    const existing = await this.subcategoryRepository.findOne({
-      where: { slug: dto.slug },
-    });
-    if (existing) {
-      throw new ConflictException('Slug ya está en uso');
-    }
-
     const category = await this.categoryRepository.findOne({
       where: { id: dto.categoryId },
     });
@@ -30,8 +23,22 @@ export class SubcategoryService {
       throw new NotFoundException('Categoría no encontrada');
     }
 
+    let slug = dto.slug;
+    let counter = 1;
+    let existing = await this.subcategoryRepository.findOne({
+      where: { slug, category: { id: dto.categoryId } },
+    });
+    while (existing) {
+      slug = `${dto.slug}-${counter}`;
+      existing = await this.subcategoryRepository.findOne({
+        where: { slug, category: { id: dto.categoryId } },
+      });
+      counter++;
+    }
+
     const subcategory = this.subcategoryRepository.create({
       ...dto,
+      slug,
       category,
     });
     return await this.subcategoryRepository.save(subcategory);
@@ -59,7 +66,7 @@ export class SubcategoryService {
 
     if (dto.slug && dto.slug !== subcategory.slug) {
       const existing = await this.subcategoryRepository.findOne({
-        where: { slug: dto.slug },
+        where: { slug: dto.slug, category: { id: subcategory.category?.id } },
       });
       if (existing) {
         throw new ConflictException('Slug ya está en uso');

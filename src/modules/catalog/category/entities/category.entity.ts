@@ -8,11 +8,13 @@ import {
   UpdateDateColumn,
   DeleteDateColumn,
   ManyToOne,
+  Index,
 } from 'typeorm';
 import { Subcategory } from '../../subcategory/entities/subcategory.entity';
 import { Company } from '../../../tenant/companies/entities/company.entity';
 
 @Entity('categories')
+@Index('unique_category_slug_company', ['slug', 'company'], { unique: true })
 export class Category {
   @PrimaryGeneratedColumn()
   id: number;
@@ -20,7 +22,7 @@ export class Category {
   @Column()
   name: string;
 
-  @Column({ unique: true })
+  @Column()
   slug: string;
 
   @ManyToOne(() => Company, (company) => company.categories)

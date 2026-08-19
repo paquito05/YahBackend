@@ -6,10 +6,12 @@ import {
   CreateDateColumn,
   UpdateDateColumn,
   DeleteDateColumn,
+  Index,
 } from 'typeorm';
 import { Category } from '../../category/entities/category.entity';
 
 @Entity('subcategories')
+@Index('unique_subcategory_slug_category', ['slug', 'category'], { unique: true })
 export class Subcategory {
   @PrimaryGeneratedColumn()
   id: number;
@@ -17,7 +19,7 @@ export class Subcategory {
   @Column()
   name: string;
 
-  @Column({ unique: true })
+  @Column()
   slug: string;
 
   @Column({ type: 'text', nullable: true })

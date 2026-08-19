@@ -7,6 +7,7 @@ import {
   ManyToMany,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 import { Category } from '../../category/entities/category.entity';
 import { ProductVariant } from './product-variant.entity';
@@ -16,6 +17,7 @@ import { OrderDetail } from '../../../sales/entities/order-detail.entity';
 import { Carta } from '../../menus/entities/carta.entity';
 
 @Entity('products')
+@Index('unique_product_slug_company', ['slug', 'company'], { unique: true })
 export class Product {
   @PrimaryGeneratedColumn()
   id: number;
@@ -26,7 +28,7 @@ export class Product {
   @Column()
   name: string;
 
-  @Column({ unique: true })
+  @Column()
   slug: string;
 
   @Column('text')

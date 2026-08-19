@@ -73,7 +73,7 @@ export class OrderService {
       this.eventsGateway.emitOrderUpdated(dto.companyId, { action: 'create', orderId: orderCreate.id });
     }
 
-    return { message: 'Orden Creada Correctamente' };
+    return { message: 'Orden Creada Correctamente', id: orderCreate.id };
   }
 
   findAll() {

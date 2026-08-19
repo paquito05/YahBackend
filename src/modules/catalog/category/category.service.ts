@@ -17,16 +17,22 @@ export class CategoryService {
   ) {}
 
   async create(dto: CreateCategoryDto) {
-    const exists = await this.categoryRepository.findOne({
-      where: { slug: dto.slug },
+    let slug = dto.slug;
+    let counter = 1;
+    let exists = await this.categoryRepository.findOne({
+      where: { slug, company: { id: dto.companyId } },
     });
-
-    if (exists) {
-      throw new ConflictException('El slug ya existe');
+    while (exists) {
+      slug = `${dto.slug}-${counter}`;
+      exists = await this.categoryRepository.findOne({
+        where: { slug, company: { id: dto.companyId } },
+      });
+      counter++;
     }
 
     const category = this.categoryRepository.create({
       ...dto,
+      slug,
       company: { id: dto.companyId },
     });
 
@@ -67,7 +73,7 @@ export class CategoryService {
 
     if (dto.slug && dto.slug !== category.slug) {
       const exists = await this.categoryRepository.findOne({
-        where: { slug: dto.slug },
+        where: { slug: dto.slug, company: { id: category.company?.id } },
       });
 
       if (exists) {
