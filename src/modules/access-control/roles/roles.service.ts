@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { Role } from './entities/role.entity';
@@ -34,6 +34,17 @@ export class RolesService {
     });
   }
 
+  async findAllGlobal(): Promise<Role[]> {
+    return this.roleRepository.find({
+      relations: [
+        'company',
+        'rolePermissions',
+        'membershipRoles',
+      ],
+      order: { id: 'ASC' },
+    });
+  }
+
   async findOne(id: number): Promise<Role> {
     const role = await this.roleRepository.findOne({ where: { id } });
     if (!role) throw new NotFoundException('Role not found');
@@ -47,7 +58,28 @@ export class RolesService {
   }
 
   async remove(id: number): Promise<void> {
-    const role = await this.findOne(id);
+    const role = await this.roleRepository.findOne({
+      where: { id },
+      relations: ['rolePermissions', 'membershipRoles'],
+    });
+
+    if (!role) throw new NotFoundException('Role not found');
+
+    if (role.isSystem) {
+      throw new BadRequestException('No se puede eliminar un rol del sistema');
+    }
+
+    if (role.membershipRoles?.length) {
+      throw new BadRequestException(
+        `No se puede eliminar: el rol está asignado a ${role.membershipRoles.length} usuario(s). Reasígnalo antes de eliminarlo.`,
+      );
+    }
+
+    // Eliminar primero los vínculos de permisos para no violar la FK
+    if (role.rolePermissions?.length) {
+      await this.rolePermissionRepository.remove(role.rolePermissions);
+    }
+
     await this.roleRepository.remove(role);
   }
 

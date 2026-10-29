@@ -59,25 +59,25 @@ export class CompaniesService {
       }
 
       // 5. Create Menus
-      const mDashboard = queryRunner.manager.create(Menu, { label: 'Dashboard', type: 'menu', icon: 'fas fa-home', path: '/admin/pos-dashboard', companyId, order: 1, isActive: true });
+      const mDashboard = queryRunner.manager.create(Menu, { label: 'Dashboard', type: 'menu', icon: 'fas fa-home', path: '/mis-sucursales', companyId, order: 1, isActive: true });
       const mPOS = queryRunner.manager.create(Menu, { label: 'PUNTO DE VENTA', type: 'submenu', icon: 'fas fa-store', companyId, order: 2, isActive: true });
       const mCatalog = queryRunner.manager.create(Menu, { label: 'CATÁLOGO', type: 'submenu', icon: 'fas fa-book', companyId, order: 3, isActive: true });
       const mConfig = queryRunner.manager.create(Menu, { label: 'CONFIGURACIÓN', type: 'submenu', icon: 'fas fa-cog', companyId, order: 4, isActive: true });
       
       await queryRunner.manager.save([mDashboard, mPOS, mCatalog, mConfig]);
 
-      const mCaja = queryRunner.manager.create(Menu, { label: 'Caja', type: 'menu', path: '/admin/pos-caja', parentId: mPOS.id, companyId, order: 1, isActive: true });
-      const mFacturacion = queryRunner.manager.create(Menu, { label: 'Facturación', type: 'menu', path: '/admin/pos-facturacion', parentId: mPOS.id, companyId, order: 2, isActive: true });
-      const mOrdenes = queryRunner.manager.create(Menu, { label: 'Órdenes', type: 'menu', path: '/admin/pos-historial', parentId: mPOS.id, companyId, order: 3, isActive: true });
-      const mCocina = queryRunner.manager.create(Menu, { label: 'Cocina', type: 'menu', path: '/admin/pos-cocina', parentId: mPOS.id, companyId, order: 4, isActive: true });
-      const mNuevoPedido = queryRunner.manager.create(Menu, { label: 'Nuevo Pedido', type: 'menu', path: '/admin/pos-pedidos', parentId: mPOS.id, companyId, order: 5, isActive: true });
-      const mMesas = queryRunner.manager.create(Menu, { label: 'Mesas', type: 'menu', path: '/admin/pos-mesas', parentId: mPOS.id, companyId, order: 6, isActive: true });
+      const mCaja = queryRunner.manager.create(Menu, { label: 'Caja', type: 'menu', path: '/pos/caja', parentId: mPOS.id, companyId, order: 1, isActive: true });
+      const mFacturacion = queryRunner.manager.create(Menu, { label: 'Facturación', type: 'menu', path: '/pos/facturacion', parentId: mPOS.id, companyId, order: 2, isActive: true });
+      const mOrdenes = queryRunner.manager.create(Menu, { label: 'Órdenes', type: 'menu', path: '/pos/historial', parentId: mPOS.id, companyId, order: 3, isActive: true });
+      const mCocina = queryRunner.manager.create(Menu, { label: 'Cocina', type: 'menu', path: '/pos/cocina', parentId: mPOS.id, companyId, order: 4, isActive: true });
+      const mNuevoPedido = queryRunner.manager.create(Menu, { label: 'Nuevo Pedido', type: 'menu', path: '/pos/pedidos', parentId: mPOS.id, companyId, order: 5, isActive: true });
+      const mMesas = queryRunner.manager.create(Menu, { label: 'Mesas', type: 'menu', path: '/pos/mesas', parentId: mPOS.id, companyId, order: 6, isActive: true });
       
-      const mCartas = queryRunner.manager.create(Menu, { label: 'Cartas', type: 'menu', path: '/admin/productos', parentId: mCatalog.id, companyId, order: 1, isActive: true });
-      const mProductos = queryRunner.manager.create(Menu, { label: 'Productos', type: 'menu', path: '/admin/catalogo', parentId: mCatalog.id, companyId, order: 2, isActive: true });
+      const mCartas = queryRunner.manager.create(Menu, { label: 'Cartas', type: 'menu', path: '/productos', parentId: mCatalog.id, companyId, order: 1, isActive: true });
+      const mProductos = queryRunner.manager.create(Menu, { label: 'Productos', type: 'menu', path: '/catalogo', parentId: mCatalog.id, companyId, order: 2, isActive: true });
       
-      const mRoles = queryRunner.manager.create(Menu, { label: 'Roles', type: 'menu', path: '/admin/roles', parentId: mConfig.id, companyId, order: 1, isActive: true });
-      const mUsuarios = queryRunner.manager.create(Menu, { label: 'Usuarios', type: 'menu', path: '/admin/usuario', parentId: mConfig.id, companyId, order: 2, isActive: true });
+      const mRoles = queryRunner.manager.create(Menu, { label: 'Roles', type: 'menu', path: '/roles', parentId: mConfig.id, companyId, order: 1, isActive: true });
+      const mUsuarios = queryRunner.manager.create(Menu, { label: 'Usuarios', type: 'menu', path: '/usuarios', parentId: mConfig.id, companyId, order: 2, isActive: true });
       
       await queryRunner.manager.save([
         mCaja, mFacturacion, mOrdenes, mCocina, mNuevoPedido, mMesas,

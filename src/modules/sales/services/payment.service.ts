@@ -48,6 +48,16 @@ export class PaymentService {
         throw new BadRequestException('La orden no tiene una empresa asignada.');
       }
 
+      const existingPayment = await queryRunner.manager.findOne(Payment, {
+        where: { order: { id: dto.orderId } },
+      });
+      if (existingPayment) {
+        throw new BadRequestException('El pedido ya registra un pago');
+      }
+      if (order.state === 'PAGADO') {
+        throw new BadRequestException('El pedido ya fue pagado');
+      }
+
       const session = await this.cashService.getCurrentSession(order.company.id);
       if (!session) {
         throw new BadRequestException('No hay una caja abierta. Debe abrir la caja para registrar cobros.');

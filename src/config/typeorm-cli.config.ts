@@ -28,6 +28,8 @@ import { Document } from '../modules/sales/entities/document.entity';
 import { WhatsappLog } from '../modules/sales/entities/whatsapp-log.entity';
 import { CashMovement } from '../modules/cashier/entities/cash-movement.entity';
 import { Cash } from '../modules/cashier/entities/cash.entity';
+import { Plan } from '../modules/subscription/entities/plan.entity';
+import { CompanyPayment } from '../modules/subscription/entities/company-payment.entity';
 
 config();
 
@@ -67,6 +69,8 @@ export default new DataSource({
     Invoice,
     Document,
     WhatsappLog,
+    Plan,
+    CompanyPayment,
   ],
 
   migrations: ['src/migrations/*.ts'],

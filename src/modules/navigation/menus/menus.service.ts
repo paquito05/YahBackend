@@ -140,15 +140,16 @@ export class MenusService {
 
   // ---- Menu Permissions ----
   async createMenuPermission(dto: CreateMenuPermissionDto) {
-    const exists = await this.repoMenuPermission.findOne({
-      where: {
-        menuId: dto.menuId,
-        permissionId: dto.permissionId,
-      },
+    // Un menú solo puede tener UNA regla de acceso: reemplazamos la existente.
+    const existing = await this.repoMenuPermission.find({
+      where: { menuId: dto.menuId },
     });
 
-    if (exists) {
-      throw new ConflictException('Menu already has this permission');
+    for (const mp of existing) {
+      if (mp.permissionId === dto.permissionId) {
+        throw new ConflictException('Menu already has this permission');
+      }
+      await this.repoMenuPermission.remove(mp);
     }
 
     const mp = this.repoMenuPermission.create(dto);

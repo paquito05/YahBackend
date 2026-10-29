@@ -20,6 +20,7 @@ import { SalesModule } from './modules/sales/sales.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { CatalogMenusModule } from './modules/catalog/menus/menus.module';
+import { SubscriptionModule } from './modules/subscription/subscription.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { CatalogMenusModule } from './modules/catalog/menus/menus.module';
     ReportsModule,
     BillingModule,
     CatalogMenusModule,
+    SubscriptionModule,
   ],
 })
 export class AppModule {}

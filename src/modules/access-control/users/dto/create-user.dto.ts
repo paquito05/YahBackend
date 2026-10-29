@@ -1,6 +1,6 @@
 // src/users/dto/create-user.dto.ts
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MinLength, IsBoolean } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MinLength, IsBoolean, IsInt } from 'class-validator';
 
 export class CreateUserDto {
   @ApiProperty({
@@ -59,4 +59,13 @@ export class CreateUserDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({
+    example: 15,
+    description: 'Empresa destino (solo super admin)',
+    required: false,
+  })
+  @IsOptional()
+  @IsInt()
+  companyId?: number;
 }

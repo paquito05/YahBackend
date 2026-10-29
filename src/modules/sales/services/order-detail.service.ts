@@ -23,7 +23,17 @@ export class OrderDetailService {
       state: dto.state,
       subtotal: dto.subtotal ?? (dto.quantity ?? 1) * (dto.unitPrice ?? 0),
     });
-    return this.orderDetailRepo.save(detail);
+    const saved = await this.orderDetailRepo.save(detail);
+
+    const full = await this.findOne(saved.id);
+    if (full.order && full.order.company) {
+      this.eventsGateway.emitOrderUpdated(full.order.company.id, {
+        action: 'updateDetail',
+        orderId: full.order.id,
+      });
+    }
+
+    return saved;
   }
 
   findAll() {

@@ -39,6 +39,12 @@ export class RolesController {
     return this.rolesService.findAll(companyId);
   }
 
+  @Get('global')
+  @ApiOperation({ summary: 'Listar todos los roles (super admin)' })
+  findAllGlobal() {
+    return this.rolesService.findAllGlobal();
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Obtener rol por ID' })
   findOne(@Param('id', ParseIntPipe) id: number) {

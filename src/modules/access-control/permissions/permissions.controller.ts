@@ -8,6 +8,7 @@ import {
   Delete,
   ParseIntPipe,
   UseGuards,
+  ForbiddenException,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -24,8 +25,9 @@ export class PermissionsController {
   constructor(private readonly permissionsService: PermissionsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Crear permiso' })
-  create(@Body() dto: CreatePermissionDto) {
+  @ApiOperation({ summary: 'Crear permiso (super admin)' })
+  create(@Body() dto: CreatePermissionDto, @CurrentUser() user: any) {
+    this.assertSuperAdmin(user);
     return this.permissionsService.create(dto);
   }
 
@@ -42,17 +44,36 @@ export class PermissionsController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Actualizar permiso' })
+  @ApiOperation({ summary: 'Actualizar permiso (super admin)' })
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePermissionDto,
+    @CurrentUser() user: any,
   ) {
+    this.assertSuperAdmin(user);
     return this.permissionsService.update(id, dto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Eliminar permiso' })
-  remove(@Param('id', ParseIntPipe) id: number) {
+  @ApiOperation({ summary: 'Eliminar permiso (super admin)' })
+  remove(@Param('id', ParseIntPipe) id: number, @CurrentUser() user: any) {
+    this.assertSuperAdmin(user);
     return this.permissionsService.remove(id);
+  }
+
+  private assertSuperAdmin(user: any) {
+    const perms = user?.permissions ?? [];
+    const roles = user?.roles ?? [];
+    const isSuperAdmin =
+      perms.includes('system.admin') ||
+      perms.includes('*') ||
+      perms.includes('system.permisos') ||
+      roles.includes('SaaS Super Admin');
+
+    if (!isSuperAdmin) {
+      throw new ForbiddenException(
+        'Solo el Super Admin puede administrar el catálogo de permisos',
+      );
+    }
   }
 }

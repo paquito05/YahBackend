@@ -27,6 +27,9 @@ export class Permission {
   @Column({ type: 'text', nullable: true })
   description?: string;
 
+  @Column({ name: 'is_active', default: true })
+  isActive: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 }

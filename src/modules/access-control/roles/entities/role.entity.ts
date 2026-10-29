@@ -32,6 +32,10 @@ export class Role {
   @Column({ name: 'is_system', default: false })
   isSystem: boolean;
 
+  // Marca roles de la plataforma (SaaS / Super Admin), independiente de company_id
+  @Column({ name: 'is_global', default: false })
+  isGlobal: boolean;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 
