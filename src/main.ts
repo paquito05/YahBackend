@@ -10,6 +10,8 @@ import { ServerOptions } from 'socket.io';
 import * as express from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as cookieParser from 'cookie-parser';
+import helmet from 'helmet';
 
 // 🔌 Adaptador de Redis para sincronizar los SIDs de Socket.io en producción
 export class RedisIoAdapter extends IoAdapter {
@@ -36,6 +38,63 @@ export class RedisIoAdapter extends IoAdapter {
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  app.use(cookieParser());
+  const isProd = process.env.NODE_ENV === 'production';
+  app.use(
+    helmet({
+      // CSP enabled for production; relaxed/disabled locally to avoid breaking Angular dev.
+      contentSecurityPolicy: isProd
+        ? {
+            useDefaults: true,
+            directives: {
+              defaultSrc: ["'self'"],
+              baseUri: ["'self'"],
+              imgSrc: ["'self'", 'data:', 'https:'],
+              scriptSrc: ["'self'"],
+              styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+              connectSrc: ["'self'", 'http://localhost:4200', 'http://localhost:3000', 'http://localhost:3003', 'ws:', 'wss:'],
+              fontSrc: ["'self'", 'https:', 'data:'],
+              objectSrc: ["'none'"],
+              frameAncestors: ["'none'"],
+            },
+          }
+        : false,
+      crossOriginEmbedderPolicy: false,
+    }),
+  );
+
+  // Ensure XSRF cookie exists for cookie-authenticated sessions.
+  app.use((req: any, res: any, next: any) => {
+    const hasSessionCookie = req.cookies?.['access_token'] || req.cookies?.['refresh_token'];
+    if (hasSessionCookie && !req.cookies?.['XSRF-TOKEN']) {
+      const secure = process.env.NODE_ENV === 'production';
+      const token = require('crypto').randomUUID();
+      res.cookie('XSRF-TOKEN', token, {
+        httpOnly: false,
+        secure,
+        sameSite: 'lax',
+        path: '/',
+      });
+      req.cookies['XSRF-TOKEN'] = token;
+    }
+
+    const safeMethods = ['GET', 'HEAD', 'OPTIONS'];
+    if (safeMethods.includes(req.method)) return next();
+    if (!hasSessionCookie) return next(); // no cookie-auth session to protect
+
+    const csrfCookie = req.cookies?.['XSRF-TOKEN'];
+    const csrfHeader = req.headers['x-xsrf-token'];
+    if (!csrfCookie || !csrfHeader || csrfCookie !== csrfHeader) {
+      return res.status(403).json({
+        success: false,
+        statusCode: 403,
+        message: 'Invalid CSRF token',
+        data: null,
+      });
+    }
+    return next();
+  });
+
   // Configuración de CORS con los hosts locales y de producción
   app.enableCors({
     origin: [
@@ -47,6 +106,8 @@ async function bootstrap() {
       'http://34.122.143.204', // 🔧 Tu IP de producción agregada para evitar rechazos de Socket.io
     ],
     credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
 
   // 🔒 Validaciones globales

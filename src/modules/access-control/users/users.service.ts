@@ -9,13 +9,13 @@ import { User } from './entities/user.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
-// Hasheo desactivado: contraseñas en texto plano.
-// import * as bcrypt from 'bcrypt';
+import * as bcrypt from 'bcrypt';
 import { CompaniesService } from '../../tenant/companies/companies.service';
 import { RolesService } from '../roles/roles.service';
 
 @Injectable()
 export class UsersService {
+  private readonly SALT_ROUNDS = 10;
   constructor(
     @InjectRepository(User)
     private readonly userRepo: Repository<User>,
@@ -65,17 +65,15 @@ export class UsersService {
       if (dto.lastName) user.lastName = dto.lastName;
       if (dto.phone) user.phone = dto.phone;
       if (dto.password) {
-        // Hasheo desactivado: se guarda en texto plano.
-        // user.passwordHash = await bcrypt.hash(dto.password, 10);
-        user.passwordHash = dto.password;
+        user.passwordHash = await bcrypt.hash(dto.password, this.SALT_ROUNDS);
       }
       
       user = await this.userRepo.save(user);
     } else {
       // Si no existe, lo creamos
-      // Hasheo desactivado: se guarda en texto plano.
-      // const passwordHash = dto.password ? await bcrypt.hash(dto.password, 10) : undefined;
-      const passwordHash = dto.password ? dto.password : undefined;
+      const passwordHash = dto.password
+        ? await bcrypt.hash(dto.password, this.SALT_ROUNDS)
+        : undefined;
       const { password, ...dtoWithoutPassword } = dto as any;
       const newUser = this.userRepo.create({
         ...dtoWithoutPassword,
@@ -175,9 +173,10 @@ export class UsersService {
     }
 
     if ((dto as any).password) {
-      // Hasheo desactivado: se guarda en texto plano.
-      // (dto as any).passwordHash = await bcrypt.hash((dto as any).password, 10);
-      (dto as any).passwordHash = (dto as any).password;
+      (dto as any).passwordHash = await bcrypt.hash(
+        (dto as any).password,
+        this.SALT_ROUNDS,
+      );
     }
 
   delete (dto as any).roleId;
@@ -232,9 +231,7 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    // Hasheo desactivado: se guarda en texto plano.
-    // user.passwordHash = await bcrypt.hash(newPassword, 10);
-    user.passwordHash = newPassword;
+    user.passwordHash = await bcrypt.hash(newPassword, this.SALT_ROUNDS);
 
     await this.userRepo.save(user);
   }
