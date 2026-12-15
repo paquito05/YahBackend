@@ -1,14 +1,17 @@
-import { Controller, Post, Body, UseGuards, Get, Req } from '@nestjs/common';
+import { Controller, Post, Body, Get, Header, Req } from '@nestjs/common';
 import { AuthService } from './auth.service';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
-import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Public } from './decorators/public.decorator';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { WorkspaceUser } from './authorization.service';
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private auth: AuthService) {}
 
+  @Public()
   @Post('login')
   @ApiOperation({ summary: 'Login' })
   @ApiBody({ type: LoginDto })
@@ -16,6 +19,7 @@ export class AuthController {
     return this.auth.login(dto);
   }
 
+  @Public()
   @Post('verify-credentials')
   @ApiOperation({ summary: 'Verify Credentials and return companies' })
   @ApiBody({ type: LoginDto })
@@ -23,6 +27,7 @@ export class AuthController {
     return this.auth.verifyCredentials(dto);
   }
 
+  @Public()
   @Post('refresh')
   @ApiOperation({ summary: 'Refresh access token using a refresh token' })
   @ApiBody({
@@ -32,17 +37,24 @@ export class AuthController {
     return this.auth.refresh(refreshToken);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
   @Post('switch-workspace')
   @ApiOperation({ summary: 'Switch workspace and return new token' })
   @ApiBody({ schema: { type: 'object', properties: { companyId: { type: 'number' } } } })
   async switchWorkspace(@Req() req, @Body('companyId') companyId: number) {
     return this.auth.switchWorkspace(req.user.sub, companyId);
   }
-  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('access-token')
   @Get('my-companies')
   @ApiOperation({ summary: 'Get available companies for the logged in user' })
   async myCompanies(@Req() req) {
     return this.auth.getMyCompanies(req.user.sub);
+  }
+
+  @Get('session')
+  @ApiBearerAuth('access-token')
+  @Header('Cache-Control', 'no-store')
+  getSession(@CurrentUser() user: WorkspaceUser): WorkspaceUser {
+    return user;
   }
 }

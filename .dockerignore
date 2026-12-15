@@ -9,3 +9,8 @@ Dockerfile
 npm-debug.log
 .env
 .env.deploy
+local_data_dump.sql
+**/*.sqlite
+**/*.sqlite3
+**/*.dump
+**/*.dump.gpg

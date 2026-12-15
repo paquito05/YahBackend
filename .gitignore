@@ -42,6 +42,13 @@ lerna-debug.log*
 .env.production.local
 .env.local
 
+# Database exports and encrypted backups
+/local_data_dump.sql
+*.sqlite
+*.sqlite3
+*.dump
+*.dump.gpg
+
 # temp directory
 .temp
 .tmp

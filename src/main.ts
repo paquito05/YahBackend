@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { ServerOptions } from 'socket.io';
 import * as express from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
+import { configureHttpRateLimits } from './common/http-rate-limit';
 
 // 🔌 Adaptador de Redis para sincronizar los SIDs de Socket.io en producción
 export class RedisIoAdapter extends IoAdapter {
@@ -17,7 +19,8 @@ export class RedisIoAdapter extends IoAdapter {
 
   async connectToRedis(): Promise<void> {
     const redisHost = process.env.REDIS_HOST || 'localhost';
-    const pubClient = createClient({ url: `redis://${redisHost}:6379` });
+    const redisPort = Number(process.env.REDIS_PORT ?? 6379);
+    const pubClient = createClient({ socket: { host: redisHost, port: redisPort } });
     const subClient = pubClient.duplicate();
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
@@ -34,7 +37,7 @@ export class RedisIoAdapter extends IoAdapter {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   // Configuración de CORS con los hosts locales y de producción
   app.enableCors({
@@ -48,6 +51,7 @@ async function bootstrap() {
     ],
     credentials: true,
   });
+  configureHttpRateLimits(app);
 
   // 🔒 Validaciones globales
   app.useGlobalPipes(

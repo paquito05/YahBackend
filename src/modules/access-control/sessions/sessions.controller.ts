@@ -1,3 +1,4 @@
+import { Permission } from 'src/modules/access-control/auth/decorators/permission.decorator';
 import {
   Controller,
   Get,
@@ -7,16 +8,14 @@ import {
   Delete,
   Patch,
   ParseIntPipe,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { SessionsService } from './sessions.service';
 import { CreateSessionDto } from './dto/create-session.dto';
 
 @ApiTags('Sessions')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@Permission('system.admin')
 @Controller('sessions')
 export class SessionsController {
   constructor(private readonly service: SessionsService) {}

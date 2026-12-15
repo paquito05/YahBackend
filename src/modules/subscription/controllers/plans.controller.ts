@@ -1,12 +1,10 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/modules/access-control/auth/decorators/current-user.decorator';
 import { SubscriptionService } from '../subscription.service';
 
 @ApiTags('Plans')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('plans')
 export class PlansController {
   constructor(private readonly subscriptionService: SubscriptionService) {}

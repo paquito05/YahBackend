@@ -4,6 +4,7 @@ import { DataSource, Repository } from 'typeorm';
 import { Permission } from './entities/permission.entity';
 import { CreatePermissionDto } from './dto/create-permission.dto';
 import { UpdatePermissionDto } from './dto/update-permission.dto';
+import { WorkspaceUser } from '../auth/authorization.service';
 
 @Injectable()
 export class PermissionsService {
@@ -26,18 +27,10 @@ export class PermissionsService {
     }
   }
 
-  async findAll(user?: any): Promise<Permission[]> {
-    const perms = user?.permissions ?? [];
-    const roles = user?.roles ?? [];
-    const isSuperAdmin =
-      perms.includes('*') ||
-      perms.includes('system.admin') ||
-      user?.roles?.includes('SaaS Super Admin') ||
-      roles.some((r: any) => String(r?.name ?? r).includes('Super Admin'));
-
+  async findAll(user?: WorkspaceUser): Promise<Permission[]> {
     const query = this.permissionRepository.createQueryBuilder('permission');
 
-    if (!isSuperAdmin) {
+    if (!user?.isSuperAdmin) {
       // Catálogo global de permisos asignables: excluye solo los de super-admin
       // y los permisos desactivados (los inactivos solo los gestiona el Super Admin).
       query
