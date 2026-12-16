@@ -351,7 +351,7 @@ export class TwoFactorService {
       this.config.get<string>('GMAIL_APP_PASSWORD') ||
       this.config.get<string>('SMTP_PASS') ||
       ''
-    ).trim();
+    ).replace(/\s+/g, '');
 
     if (smtpUser && smtpPass) {
       const smtpHost =
