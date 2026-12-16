@@ -39,7 +39,7 @@ export class AuthService {
         throw new UnauthorizedException('Invalid credentials');
       }
 
-      const isValid = await this.isPasswordValid(dto.password, user.passwordHash);
+      const isValid = await bcrypt.compare(dto.password, user.passwordHash || '');
 
       if (!isValid) {
         throw new UnauthorizedException('Invalid credentials');
@@ -342,7 +342,8 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    const isValid = await this.isPasswordValid(dto.password, user.passwordHash);
+    const stored = user.passwordHash || '';
+    const isValid = stored.length > 0 && (await bcrypt.compare(dto.password, stored));
 
     if (!isValid) {
       throw new UnauthorizedException('Invalid credentials');

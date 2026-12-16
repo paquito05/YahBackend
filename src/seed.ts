@@ -82,8 +82,9 @@ async function bootstrap() {
   await dataSource.query(`INSERT INTO companies (id, name, legal_name, status) VALUES (2, 'La Parrilla', 'Parrilla SRL', 'ACTIVE')`);
 
   console.log('Insertando Usuarios...');
-  const superpwd = 'admin';
-  const tenantpwd = '123';
+  const saltRounds = 10;
+  const superpwd = await bcrypt.hash('admin', saltRounds);
+  const tenantpwd = await bcrypt.hash('123', saltRounds);
 
   await dataSource.query(`INSERT INTO users (id, email, password_hash, first_name, last_name, is_active) VALUES (1, 'superadmin@yah.com', '${superpwd}', 'Samuel', 'Admin', true)`);
   await dataSource.query(`INSERT INTO users (id, email, password_hash, first_name, last_name, is_active) VALUES (2, 'admin@laparrilla.com', '${tenantpwd}', 'Juan', 'Tenant', true)`);
