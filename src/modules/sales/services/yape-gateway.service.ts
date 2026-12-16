@@ -7,6 +7,8 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import * as QRCode from 'qrcode';
 import { Repository } from 'typeorm';
 import { CashService } from '../../cashier/services/cash.service';
@@ -48,6 +50,8 @@ interface YapePaymentIntent {
 export class YapeGatewayService {
   private readonly intents = new Map<string, YapePaymentIntent>();
   private readonly usedOperationCodes = new Set<string>();
+  private cachedOfficialQrDataUrl: string | null = null;
+  private cachedOfficialQrPath: string | null = null;
 
   constructor(
     @InjectRepository(Order)
@@ -130,10 +134,7 @@ export class YapeGatewayService {
       orderId: order.id,
     });
 
-    const qrDataUrl = await QRCode.toDataURL(qrPayload, {
-      width: 280,
-      margin: 2,
-    });
+    const qrDataUrl = await this.resolveQrDataUrl(qrPayload);
 
     const nowMs = Date.now();
     const expiresAtMs = nowMs + ttlSeconds * 1000;
@@ -304,6 +305,35 @@ export class YapeGatewayService {
     }
   }
 
+  private async resolveQrDataUrl(qrPayload: string): Promise<string> {
+    if (this.configService.get<string>('YAPE_USE_GENERATED_QR') !== 'true') {
+      const configuredPath = this.configService.get<string>('YAPE_QR_IMAGE_PATH');
+      const qrPath = configuredPath
+        ? path.resolve(configuredPath)
+        : path.resolve(process.cwd(), 'assets', 'yape-official-qr.png');
+
+      if (this.cachedOfficialQrDataUrl && this.cachedOfficialQrPath === qrPath) {
+        return this.cachedOfficialQrDataUrl;
+      }
+
+      if (fs.existsSync(qrPath)) {
+        const buffer = await fs.promises.readFile(qrPath);
+        const ext = path.extname(qrPath).toLowerCase();
+        const mime =
+          ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+        const dataUrl = `data:${mime};base64,${buffer.toString('base64')}`;
+        this.cachedOfficialQrPath = qrPath;
+        this.cachedOfficialQrDataUrl = dataUrl;
+        return dataUrl;
+      }
+    }
+
+    return QRCode.toDataURL(qrPayload, {
+      width: 280,
+      margin: 2,
+    });
+  }
+
   private getMerchantPhone(): string {
     return (
       this.configService.get<string>('YAPE_MERCHANT_PHONE') || '999888777'
@@ -312,7 +342,8 @@ export class YapeGatewayService {
 
   private getMerchantName(): string {
     return (
-      this.configService.get<string>('YAPE_MERCHANT_NAME') || 'POS YAH SAC'
+      this.configService.get<string>('YAPE_MERCHANT_NAME') ||
+      'Leonardo Josue Abanto Rodriguez'
     );
   }
 
