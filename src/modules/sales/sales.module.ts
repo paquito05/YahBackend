@@ -9,9 +9,11 @@ import { OrderService } from './services/order.service';
 import { OrderDetailService } from './services/order-detail.service';
 import { PaymentService } from './services/payment.service';
 import { YapeGatewayService } from './services/yape-gateway.service';
+import { MercadoPagoGatewayService } from './services/mercadopago-gateway.service';
 import { OrderController } from './controllers/order.controller';
 import { OrderDetailController } from './controllers/order-detail.controller';
 import { PaymentController } from './controllers/payment.controller';
+import { PaymentWebhookController } from './controllers/payment-webhook.controller';
 import { WhatsappController } from './controllers/whatsapp.controller';
 import { WhatsappService } from './services/whatsapp.service';
 
@@ -26,8 +28,28 @@ import { CashierModule } from '../cashier/cashier.module';
     WebsocketsModule,
     CashierModule
   ],
-  controllers: [OrderController, OrderDetailController, PaymentController, WhatsappController],
-  providers: [OrderService, OrderDetailService, PaymentService, YapeGatewayService, WhatsappService],
-  exports: [OrderService, OrderDetailService, PaymentService, YapeGatewayService, WhatsappService],
+  controllers: [
+    OrderController,
+    OrderDetailController,
+    PaymentController,
+    PaymentWebhookController,
+    WhatsappController,
+  ],
+  providers: [
+    OrderService,
+    OrderDetailService,
+    PaymentService,
+    YapeGatewayService,
+    MercadoPagoGatewayService,
+    WhatsappService,
+  ],
+  exports: [
+    OrderService,
+    OrderDetailService,
+    PaymentService,
+    YapeGatewayService,
+    MercadoPagoGatewayService,
+    WhatsappService,
+  ],
 })
 export class SalesModule {}
