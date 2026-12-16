@@ -1,19 +1,80 @@
-import { Controller, Post, Body, UseGuards, Get, Req } from '@nestjs/common';
+import { Controller, Post, Body, UseGuards, Get, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Response, Request } from 'express';
+import { randomUUID } from 'crypto';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+const ACCESS_COOKIE = 'access_token';
+const REFRESH_COOKIE = 'refresh_token';
+const CSRF_COOKIE = 'XSRF-TOKEN';
+
+function isSecure() {
+  return process.env.NODE_ENV === 'production';
+}
+
+function cookieBase() {
+  const secure = isSecure();
+  return {
+    httpOnly: true as const,
+    secure,
+    sameSite: 'lax' as const,
+    path: '/',
+  };
+}
+
+function parseDurationMs(value: string | undefined, fallbackMs: number): number {
+  if (!value) return fallbackMs;
+  const match = String(value).trim().match(/^(\d+)([smhd])$/i);
+  if (!match) return fallbackMs;
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const mult: Record<string, number> = { s: 1000, m: 60000, h: 3600000, d: 86400000 };
+  return amount * (mult[unit] || fallbackMs);
+}
 
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private auth: AuthService) {}
 
+  private setAuthCookies(res: Response, accessToken: string, refreshToken: string) {
+    const accessMaxAge = parseDurationMs(process.env.JWT_ACCESS_EXPIRES, 15 * 60 * 1000);
+    const refreshMaxAge = parseDurationMs(process.env.JWT_REFRESH_EXPIRES, 7 * 24 * 60 * 60 * 1000);
+    const base = cookieBase();
+    res.cookie(ACCESS_COOKIE, accessToken, { ...base, maxAge: accessMaxAge });
+    res.cookie(REFRESH_COOKIE, refreshToken, { ...base, maxAge: refreshMaxAge });
+    // Non-HttpOnly CSRF token for double-submit pattern (read by client, sent as header).
+    res.cookie(CSRF_COOKIE, randomUUID(), {
+      httpOnly: false,
+      secure: isSecure(),
+      sameSite: 'lax',
+      path: '/',
+      maxAge: refreshMaxAge,
+    });
+  }
+
+  private clearAuthCookies(res: Response) {
+    const base = cookieBase();
+    res.clearCookie(ACCESS_COOKIE, base);
+    res.clearCookie(REFRESH_COOKIE, base);
+    res.clearCookie(CSRF_COOKIE, { httpOnly: false, secure: isSecure(), sameSite: 'lax', path: '/' });
+  }
+
+  private sanitizeAuthResponse(data: any) {
+    if (!data || typeof data !== 'object') return data;
+    const { accessToken, refreshToken, ...rest } = data;
+    return rest;
+  }
+
   @Post('login')
   @ApiOperation({ summary: 'Login' })
   @ApiBody({ type: LoginDto })
-  async login(@Body() dto: LoginDto) {
-    return this.auth.login(dto);
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
+    const data = await this.auth.login(dto);
+    this.setAuthCookies(res, data.accessToken, data.refreshToken);
+    return this.sanitizeAuthResponse(data);
   }
 
   @Post('verify-credentials')
@@ -24,25 +85,51 @@ export class AuthController {
   }
 
   @Post('refresh')
-  @ApiOperation({ summary: 'Refresh access token using a refresh token' })
-  @ApiBody({
-    schema: { type: 'object', properties: { refreshToken: { type: 'string' } } },
-  })
-  async refresh(@Body('refreshToken') refreshToken: string) {
-    return this.auth.refresh(refreshToken);
+  @ApiOperation({ summary: 'Refresh access token using a refresh token cookie' })
+  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const refreshToken = req.cookies?.[REFRESH_COOKIE] || (req.body as any)?.refreshToken;
+    if (!refreshToken) {
+      throw new UnauthorizedException('Refresh token is required');
+    }
+    const data = await this.auth.refresh(refreshToken);
+    this.setAuthCookies(res, data.accessToken, data.refreshToken);
+    return this.sanitizeAuthResponse(data);
   }
 
   @UseGuards(JwtAuthGuard)
   @Post('switch-workspace')
   @ApiOperation({ summary: 'Switch workspace and return new token' })
   @ApiBody({ schema: { type: 'object', properties: { companyId: { type: 'number' } } } })
-  async switchWorkspace(@Req() req, @Body('companyId') companyId: number) {
-    return this.auth.switchWorkspace(req.user.sub, companyId);
+  async switchWorkspace(@Req() req, @Body('companyId') companyId: number, @Res({ passthrough: true }) res: Response) {
+    const data = await this.auth.switchWorkspace(req.user.sub, companyId);
+    this.setAuthCookies(res, data.accessToken, data.refreshToken);
+    return this.sanitizeAuthResponse(data);
   }
+
+  @Post('logout')
+  @ApiOperation({ summary: 'Logout and clear auth cookies' })
+  async logout(@Res({ passthrough: true }) res: Response) {
+    this.clearAuthCookies(res);
+    return { message: 'Logged out' };
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('my-companies')
   @ApiOperation({ summary: 'Get available companies for the logged in user' })
   async myCompanies(@Req() req) {
     return this.auth.getMyCompanies(req.user.sub);
+  }
+
+  @UseGuards(JwtAuthGuard)
+  @Get('me')
+  @ApiOperation({ summary: 'Get current authenticated session context' })
+  async me(@Req() req) {
+    return {
+      userId: req.user.sub,
+      email: req.user.email,
+      companyId: req.user.companyId,
+      roles: req.user.roles || [],
+      permissions: req.user.permissions || [],
+    };
   }
 }

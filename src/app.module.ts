@@ -24,14 +24,36 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
-    TypeOrmModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: typeOrmConfig,
-    }),
     ConfigModule.forRoot({
       isGlobal: true,
       load: [jwtConfig],
+      validate: (config: Record<string, unknown>) => {
+        const required = [
+          'DB_HOST',
+          'DB_PORT',
+          'DB_USER',
+          'DB_PASS',
+          'DB_NAME',
+          'JWT_ACCESS_SECRET',
+          'JWT_REFRESH_SECRET',
+        ];
+        const missing = required.filter((key) => {
+          const value = config[key];
+          return (
+            value === undefined || value === null || String(value).trim() === ''
+          );
+        });
+        if (missing.length > 0) {
+          throw new Error(
+            `Missing required environment variables: ${missing.join(', ')}`,
+          );
+        }
+        return config;
+      },
+    }),
+    TypeOrmModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: typeOrmConfig,
     }),
 
     UsersModule,

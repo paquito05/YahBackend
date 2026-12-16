@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, DataSource } from 'typeorm';
+import * as bcrypt from 'bcrypt';
 import { Role } from '../../access-control/roles/entities/role.entity';
 import { Permission } from '../../access-control/permissions/entities/permission.entity';
 import { RolePermission } from '../../access-control/roles/entities/role-permission.entity';
@@ -118,7 +119,7 @@ export class CompaniesService {
         if (!user) {
           user = queryRunner.manager.create(User, {
             email: dto.adminEmail,
-            passwordHash: dto.adminPassword, // Plain text as requested
+            passwordHash: await bcrypt.hash(dto.adminPassword, 10),
             firstName: 'Admin',
             isActive: true,
           });

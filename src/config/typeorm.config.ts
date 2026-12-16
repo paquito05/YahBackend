@@ -12,6 +12,6 @@ export const typeOrmConfig = (
     password: configService.get('DB_PASS'),
     database: configService.get('DB_NAME'),
     autoLoadEntities: true,
-    synchronize: false,
+    synchronize: configService.get('DB_SYNCHRONIZE') === 'true',
   };
 };
