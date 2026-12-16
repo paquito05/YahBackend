@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { typeOrmConfig } from './config/typeorm.config';
@@ -21,9 +21,6 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { CatalogMenusModule } from './modules/catalog/menus/menus.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
-import { BackupsModule } from './modules/backups/backups.module';
-import { FirewallModule } from './modules/firewall/firewall.module';
-import { FirewallMiddleware } from './modules/firewall/firewall.middleware';
 
 @Module({
   imports: [
@@ -77,12 +74,6 @@ import { FirewallMiddleware } from './modules/firewall/firewall.middleware';
     BillingModule,
     CatalogMenusModule,
     SubscriptionModule,
-    BackupsModule,
-    FirewallModule,
   ],
 })
-export class AppModule implements NestModule {
-  configure(consumer: MiddlewareConsumer) {
-    consumer.apply(FirewallMiddleware).forRoutes('*');
-  }
-}
+export class AppModule {}

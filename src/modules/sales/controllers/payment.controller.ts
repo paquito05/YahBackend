@@ -15,48 +15,15 @@ import { Response } from 'express';
 import { ApiBody, ApiOperation, ApiParam, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { PaymentService } from '../services/payment.service';
-import { YapeGatewayService } from '../services/yape-gateway.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
-import { CreateYapeIntentDto } from '../dto/create-yape-intent.dto';
-import { ConfirmYapePaymentDto } from '../dto/confirm-yape-payment.dto';
 
 @ApiTags('Sales - Payments')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard)
 @Controller('payments')
 export class PaymentController {
-  constructor(
-    private readonly paymentService: PaymentService,
-    private readonly yapeGatewayService: YapeGatewayService,
-  ) {}
-
-  @Post('yape/intent')
-  @ApiOperation({
-    summary: 'Iniciar intención de pago con pasarela Yape y generar QR dinámico',
-  })
-  @ApiBody({ type: CreateYapeIntentDto })
-  createYapeIntent(@Body() dto: CreateYapeIntentDto) {
-    return this.yapeGatewayService.createIntent(dto);
-  }
-
-  @Post('yape/confirm')
-  @ApiOperation({
-    summary: 'Confirmar pago Yape mediante código de operación y cerrar venta',
-  })
-  @ApiBody({ type: ConfirmYapePaymentDto })
-  confirmYapePayment(@Body() dto: ConfirmYapePaymentDto) {
-    return this.yapeGatewayService.confirmPayment(dto);
-  }
-
-  @Get('yape/intent/:intentId')
-  @ApiOperation({
-    summary: 'Consultar estado de una intención de pago Yape',
-  })
-  @ApiParam({ name: 'intentId', type: String })
-  getYapeIntentStatus(@Param('intentId') intentId: string) {
-    return this.yapeGatewayService.getIntentStatus(intentId);
-  }
+  constructor(private readonly paymentService: PaymentService) {}
 
   @Post()
   @ApiOperation({ summary: 'Registrar un pago para un pedido' })
