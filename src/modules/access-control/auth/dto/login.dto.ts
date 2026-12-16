@@ -15,9 +15,4 @@ export class LoginDto {
   @IsOptional()
   @IsNumber()
   companyId?: number;
-
-  @ApiProperty({ required: false, description: 'Token de verificación 2FA' })
-  @IsOptional()
-  @IsString()
-  twoFactorToken?: string;
 }

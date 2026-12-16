@@ -31,18 +31,6 @@ export class PaymentService {
   ) {}
 
   async create(dto: CreatePaymentDto) {
-    if (
-      dto.method === 'YAPE' &&
-      process.env.YAPE_REQUIRE_CONFIRMATION !== 'false'
-    ) {
-      throw new BadRequestException(
-        'Los pagos con YAPE requieren iniciar y confirmar la transacción en la pasarela (/payments/yape/intent y /payments/yape/confirm)',
-      );
-    }
-    return this.executePaymentTransaction(dto);
-  }
-
-  async executePaymentTransaction(dto: CreatePaymentDto) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
