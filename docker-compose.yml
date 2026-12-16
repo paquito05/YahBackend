@@ -18,6 +18,12 @@ services:
       - PORT=3000
       - DB_HOST=postgres
       - REDIS_HOST=redis
+      - BACKUP_ENABLED=true
+      - BACKUP_DIR=/app/backups
+      - BACKUP_INTERVAL_MINUTES=360
+      - BACKUP_RETENTION_DAYS=7
+    volumes:
+      - backups_data:/app/backups
 
   postgres:
     image: postgres:16
@@ -42,3 +48,4 @@ services:
 
 volumes:
   postgres_data:
+  backups_data:

@@ -21,6 +21,7 @@ import { ReportsModule } from './modules/reports/reports.module';
 import { BillingModule } from './modules/billing/billing.module';
 import { CatalogMenusModule } from './modules/catalog/menus/menus.module';
 import { SubscriptionModule } from './modules/subscription/subscription.module';
+import { BackupsModule } from './modules/backups/backups.module';
 
 @Module({
   imports: [
@@ -52,6 +53,7 @@ import { SubscriptionModule } from './modules/subscription/subscription.module';
     BillingModule,
     CatalogMenusModule,
     SubscriptionModule,
+    BackupsModule,
   ],
 })
 export class AppModule {}
