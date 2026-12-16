@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
 import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { ValidationPipe } from '@nestjs/common';
@@ -12,6 +13,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as cookieParser from 'cookie-parser';
 import helmet from 'helmet';
+import { configureHttpRateLimits } from './common/http-rate-limit';
 
 // 🔌 Adaptador de Redis para sincronizar los SIDs de Socket.io en producción
 export class RedisIoAdapter extends IoAdapter {
@@ -19,7 +21,8 @@ export class RedisIoAdapter extends IoAdapter {
 
   async connectToRedis(): Promise<void> {
     const redisHost = process.env.REDIS_HOST || 'localhost';
-    const pubClient = createClient({ url: `redis://${redisHost}:6379` });
+    const redisPort = Number(process.env.REDIS_PORT ?? 6379);
+    const pubClient = createClient({ socket: { host: redisHost, port: redisPort } });
     const subClient = pubClient.duplicate();
 
     await Promise.all([pubClient.connect(), subClient.connect()]);
@@ -36,7 +39,7 @@ export class RedisIoAdapter extends IoAdapter {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
 
   app.use(cookieParser());
   const isProd = process.env.NODE_ENV === 'production';
@@ -62,6 +65,22 @@ async function bootstrap() {
       crossOriginEmbedderPolicy: false,
     }),
   );
+
+  // Configuración de CORS con los hosts locales y de producción
+  app.enableCors({
+    origin: [
+      'http://localhost:4200',
+      'http://18.188.142.122:3000',
+      'http://localhost:3000',
+      'http://localhost:3003',
+      'http://localhost:58715',
+      'http://34.122.143.204', // 🔧 Tu IP de producción agregada para evitar rechazos de Socket.io
+    ],
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  });
+  configureHttpRateLimits(app);
 
   // Ensure XSRF cookie exists for cookie-authenticated sessions.
   app.use((req: any, res: any, next: any) => {
@@ -95,20 +114,6 @@ async function bootstrap() {
     return next();
   });
 
-  // Configuración de CORS con los hosts locales y de producción
-  app.enableCors({
-    origin: [
-      'http://localhost:4200',
-      'http://18.188.142.122:3000',
-      'http://localhost:3000',
-      'http://localhost:3003',
-      'http://localhost:58715',
-      'http://34.122.143.204', // 🔧 Tu IP de producción agregada para evitar rechazos de Socket.io
-    ],
-    credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN'],
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-  });
 
   // 🔒 Validaciones globales
   app.useGlobalPipes(

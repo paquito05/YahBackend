@@ -1,211 +1,110 @@
-import { ConflictException, ForbiddenException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash } from 'node:crypto';
-import * as fs from 'node:fs';
+import { promises as fs } from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import * as zlib from 'node:zlib';
-import { DataSource } from 'typeorm';
 import { BackupsService } from './backups.service';
 import { BackupAdminGuard } from './guards/backup-admin.guard';
 
 describe('BackupsService', () => {
-  let tempDir: string;
+  let directory: string;
+  const fixture = Buffer.from('fixture for testing file publication');
 
   beforeEach(async () => {
-    tempDir = await fs.promises.mkdtemp(
-      path.join(os.tmpdir(), 'yah-backups-test-'),
-    );
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'yah-backups-test-'));
   });
 
   afterEach(async () => {
-    await fs.promises.rm(tempDir, { recursive: true, force: true });
+    await fs.rm(directory, { recursive: true, force: true });
   });
 
-  function createConfig(overrides: Record<string, string> = {}): ConfigService {
-    const values: Record<string, string> = {
-      BACKUP_ENABLED: 'true',
-      BACKUP_DIR: tempDir,
+  function createService(options: Record<string, string> = {}) {
+    return new BackupsService(new ConfigService({
+      BACKUP_DIR: directory,
       BACKUP_INTERVAL_MINUTES: '60',
-      BACKUP_RETENTION_DAYS: '7',
-      BACKUP_MAX_FILES: '30',
-      BACKUP_ENGINE: 'typeorm-sql',
-      DB_PASS: 'super_secret_db_pass',
-      ...overrides,
-    };
-    return {
-      get: jest.fn((key: string) => values[key]),
-    } as unknown as ConfigService;
+      BACKUP_GPG_PUBLIC_KEY_FILE: 'recipient.asc',
+      BACKUP_GPG_RECIPIENT: 'A'.repeat(40),
+      DB_PASS: 'test-password',
+      ...options,
+    }));
   }
 
-  function createMockDataSource(): DataSource {
-    const query = jest.fn(async (sql: string, params?: unknown[]) => {
-      if (sql.includes('information_schema.tables')) {
-        return [{ table_name: 'users' }];
-      }
-      if (sql.includes('information_schema.columns')) {
-        expect(params).toEqual(['users']);
-        return [
-          { column_name: 'id' },
-          { column_name: 'email' },
-          { column_name: 'is_active' },
-        ];
-      }
-      if (sql.includes('SELECT * FROM "public"."users"')) {
-        return [
-          { id: 1, email: "admin'test@yah.pe", is_active: true },
-          { id: 2, email: 'cajero@yah.pe', is_active: false },
-        ];
-      }
-      return [];
+  function stubDump(service: BackupsService) {
+    return jest.spyOn(service as any, 'runEncryptedDump').mockImplementation(async (target: string) => {
+      await fs.writeFile(target, fixture);
+      return createHash('sha256').update(fixture).digest('hex');
     });
-
-    return {
-      isInitialized: true,
-      query,
-    } as unknown as DataSource;
   }
 
-  it('genera respaldo .sql.gz, archivo .sha256, bitácora y métricas KRI-02', async () => {
-    const service = new BackupsService(
-      createConfig(),
-      createMockDataSource(),
-    );
-
-    const entry = await service.runBackup('MANUAL');
-
-    expect(entry).not.toBeNull();
-    expect(entry!.status).toBe('SUCCESS');
-    expect(entry!.engine).toBe('typeorm-sql');
-    expect(entry!.filename).toMatch(/^yah_backup_.*\.sql\.gz$/);
-    expect(entry!.sizeBytes).toBeGreaterThan(0);
-    expect(entry!.sha256).toMatch(/^[a-f0-9]{64}$/);
-
-    const gzPath = path.join(tempDir, entry!.filename);
-    const shaPath = `${gzPath}.sha256`;
-
-    const gzBytes = await fs.promises.readFile(gzPath);
-    const actualSha = createHash('sha256').update(gzBytes).digest('hex');
-    expect(actualSha).toBe(entry!.sha256);
-
-    const shaFileContent = await fs.promises.readFile(shaPath, 'utf8');
-    expect(shaFileContent).toBe(`${actualSha}  ${entry!.filename}\n`);
-
-    const sqlText = zlib.gunzipSync(gzBytes).toString('utf8');
-    expect(sqlText).toContain('INSERT INTO "public"."users"');
-    expect(sqlText).toContain("'admin''test@yah.pe'");
-    expect(sqlText).toContain('TRUE');
-    expect(sqlText).toContain('FALSE');
-
-    const logs = await service.getLogs(10);
-    expect(logs).toHaveLength(1);
-    expect(logs[0].id).toBe(entry!.id);
-
+  it('publica el archivo cifrado, el SHA-256 y la bitácora', async () => {
+    const service = createService();
+    const dump = stubDump(service);
+    const entry = await service.runBackup('SCHEDULED');
+    expect(dump).toHaveBeenCalledTimes(1);
+    expect(entry).toMatchObject({ status: 'SUCCESS', engine: 'pg_dump' });
+    expect(entry!.filename).toMatch(/^yah_backup_.*\.dump\.gpg$/);
+    const digest = createHash('sha256').update(fixture).digest('hex');
+    await expect(fs.readFile(path.join(directory, entry!.filename + '.sha256'), 'utf8'))
+      .resolves.toBe(digest + '  ' + entry!.filename + '\n');
     const status = await service.getStatus();
     expect(status.totalStoredBackups).toBe(1);
     expect(status.lastSuccessAt).toBe(entry!.finishedAt);
-    expect(status.hoursSinceLastSuccess).not.toBeNull();
-    expect(status.hoursSinceLastSuccess!).toBeGreaterThanOrEqual(0);
   });
 
-  it('aplica la política de retención eliminando los respaldos más antiguos y sus .sha256', async () => {
-    const service = new BackupsService(
-      createConfig({ BACKUP_MAX_FILES: '2' }),
-      createMockDataSource(),
-    );
-
-    const first = await service.runBackup('MANUAL');
-    await new Promise((r) => setTimeout(r, 20));
-    const second = await service.runBackup('MANUAL');
-    await new Promise((r) => setTimeout(r, 20));
-    const third = await service.runBackup('MANUAL');
-
-    expect(third!.deletedExpiredFiles).toContain(first!.filename);
-    expect(fs.existsSync(path.join(tempDir, first!.filename))).toBe(false);
-    expect(fs.existsSync(path.join(tempDir, `${first!.filename}.sha256`))).toBe(
-      false,
-    );
-    expect(fs.existsSync(path.join(tempDir, second!.filename))).toBe(true);
-    expect(fs.existsSync(path.join(tempDir, third!.filename))).toBe(true);
-
-    const status = await service.getStatus();
-    expect(status.totalStoredBackups).toBe(2);
+  it('aplica retención a copias cifradas y conserva una copia antigua para su migración', async () => {
+    const service = createService({ BACKUP_MAX_FILES: '1' });
+    stubDump(service);
+    const first = await service.runBackup();
+    const old = new Date(Date.now() - 60_000);
+    await fs.utimes(path.join(directory, first!.filename), old, old);
+    await fs.writeFile(path.join(directory, 'yah_backup_antiguo.sql.gz'), fixture);
+    const second = await service.runBackup();
+    expect(second!.deletedExpiredFiles).toContain(first!.filename);
+    const remaining = await fs.readdir(directory);
+    expect(remaining).not.toContain(first!.filename + '.sha256');
+    expect(remaining).toContain('yah_backup_antiguo.sql.gz');
   });
 
-  it('inicia y detiene el planificador periódico limpiamente', async () => {
-    const service = new BackupsService(
-      createConfig({ BACKUP_INTERVAL_MINUTES: '15' }),
-      createMockDataSource(),
-    );
+  it('rechaza generar copias cuando falta una clave pública configurada', async () => {
+    const service = createService({ BACKUP_GPG_RECIPIENT: '' });
+    expect(service.isBackupEnabled()).toBe(false);
+    await expect(service.runBackup()).rejects.toThrow(ServiceUnavailableException);
+    expect(await fs.readdir(directory)).toEqual([]);
+  });
 
+  it('elimina los archivos parciales, oculta secretos y evita concurrencia', async () => {
+    const service = createService();
+    jest.spyOn(service as any, 'runEncryptedDump').mockImplementation(async (target: string) => {
+      await fs.writeFile(target, fixture);
+      throw new Error('fallo test-password');
+    });
+    const pending = service.runBackup();
+    const rejection = expect(pending).rejects.toThrow();
+    await expect(service.runBackup()).rejects.toThrow(ConflictException);
+    await rejection;
+    expect(await fs.readdir(directory)).toEqual(['backup-history.json']);
+    expect((await service.getLogs())[0].errorMessage).toBe('fallo ***');
+  });
+
+  it('inicia y detiene el planificador', async () => {
+    const service = createService();
     service.startScheduler();
-    let status = await service.getStatus();
-    expect(status.nextRunAt).not.toBeNull();
-
+    expect((await service.getStatus()).nextRunAt).not.toBeNull();
     service.onModuleDestroy();
-    status = await service.getStatus();
-    expect(status.nextRunAt).toBeNull();
-  });
-
-  it('rechaza ejecución manual concurrente y sanitiza contraseñas en errores', async () => {
-    const failingDs = {
-      isInitialized: true,
-      query: jest.fn(async () => {
-        throw new Error('fallo de conexión con password super_secret_db_pass');
-      }),
-    } as unknown as DataSource;
-
-    const service = new BackupsService(createConfig(), failingDs);
-    await expect(service.runBackup('MANUAL')).rejects.toThrow();
-
-    const logs = await service.getLogs();
-    expect(logs[0].status).toBe('FAILED');
-    expect(logs[0].errorMessage).not.toContain('super_secret_db_pass');
-    expect(logs[0].errorMessage).toContain('***');
-
-    // Simular ejecución concurrente
-    (service as any).isRunning = true;
-    await expect(service.runBackup('MANUAL')).rejects.toThrow(
-      ConflictException,
-    );
-    (service as any).isRunning = false;
+    expect((await service.getStatus()).nextRunAt).toBeNull();
   });
 });
 
 describe('BackupAdminGuard', () => {
   const guard = new BackupAdminGuard();
+  const context = (user: unknown) => ({
+    switchToHttp: () => ({ getRequest: () => ({ user }) }),
+  }) as any;
 
-  function mockContext(user: any): any {
-    return {
-      switchToHttp: () => ({
-        getRequest: () => ({ user }),
-      }),
-    };
-  }
-
-  it('permite acceso a usuario con permiso system.admin o rol Super Admin', () => {
-    expect(
-      guard.canActivate(
-        mockContext({ sub: 1, permissions: ['system.admin'], roles: [] }),
-      ),
-    ).toBe(true);
-
-    expect(
-      guard.canActivate(
-        mockContext({ sub: 2, permissions: [], roles: ['Super Admin'] }),
-      ),
-    ).toBe(true);
-  });
-
-  it('deniega acceso a usuario sin rol ni permiso administrativo', () => {
-    expect(() =>
-      guard.canActivate(
-        mockContext({
-          sub: 3,
-          permissions: ['orders.read'],
-          roles: ['Mozo'],
-        }),
-      ),
-    ).toThrow(ForbiddenException);
+  it('requiere la autorización de plataforma validada en el servidor', () => {
+    expect(guard.canActivate(context({ isSuperAdmin: true }))).toBe(true);
+    expect(() => guard.canActivate(context({ roles: ['Administrador'], isSuperAdmin: false })))
+      .toThrow(ForbiddenException);
   });
 });

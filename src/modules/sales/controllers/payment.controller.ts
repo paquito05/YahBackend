@@ -10,11 +10,9 @@ import {
   Req,
   Res,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 import { ApiBody, ApiOperation, ApiParam, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { PaymentService } from '../services/payment.service';
 import { YapeGatewayService } from '../services/yape-gateway.service';
 import { MercadoPagoGatewayService } from '../services/mercadopago-gateway.service';
@@ -26,7 +24,6 @@ import { MercadoPagoChargeDto } from '../dto/mercadopago-charge.dto';
 
 @ApiTags('Sales - Payments')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('payments')
 export class PaymentController {
   constructor(

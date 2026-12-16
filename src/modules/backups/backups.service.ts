@@ -4,6 +4,7 @@ import {
   Logger,
   OnModuleDestroy,
   OnModuleInit,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { spawn } from 'node:child_process';
@@ -12,8 +13,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import * as zlib from 'node:zlib';
-import { DataSource } from 'typeorm';
+import { tmpdir } from 'node:os';
 import {
   BackupEngine,
   BackupLogEntry,
@@ -33,11 +33,13 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
 
   constructor(
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource,
   ) {}
 
   onModuleInit(): void {
     if (!this.isBackupEnabled()) {
+      if (this.configService.get<string>('BACKUP_ENABLED') !== 'false') {
+        this.logger.warn('Respaldos desactivados hasta configurar la clave pública y su huella.');
+      }
       return;
     }
 
@@ -60,7 +62,12 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
     if (process.env.NODE_ENV === 'test') {
       return false;
     }
-    return this.configService.get<string>('BACKUP_ENABLED') !== 'false';
+    return this.hasBackupRecipient() && this.configService.get<string>('BACKUP_ENABLED') !== 'false';
+  }
+
+  private hasBackupRecipient(): boolean {
+    return !!this.configService.get<string>('BACKUP_GPG_PUBLIC_KEY_FILE') &&
+      /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(this.configService.get<string>('BACKUP_GPG_RECIPIENT') ?? '');
   }
 
   getBackupDir(): string {
@@ -142,6 +149,10 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
       return null;
     }
 
+    if (!this.hasBackupRecipient() || this.configService.get<string>('BACKUP_ENABLED') === 'false') {
+      throw new ServiceUnavailableException('Configura la clave pública para generar respaldos cifrados');
+    }
+
     this.isRunning = true;
     const startedAtDate = new Date();
     const startedAt = startedAtDate.toISOString();
@@ -149,28 +160,29 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
     const backupDir = this.getBackupDir();
     const timestamp = this.formatTimestamp(startedAtDate);
     const shortUuid = id.slice(0, 8);
-    const filename = `yah_backup_${timestamp}_${shortUuid}.sql.gz`;
+    const filename = `yah_backup_${timestamp}_${shortUuid}.dump.gpg`;
     const finalPath = path.join(backupDir, filename);
     const tmpPath = `${finalPath}.tmp`;
-    let engine: BackupEngine = 'pg_dump';
+    const engine: BackupEngine = 'pg_dump';
 
     try {
       await fs.promises.mkdir(backupDir, { recursive: true, mode: 0o700 });
 
-      const result = await this.executeDump(tmpPath);
-      engine = result.engine;
+      const sha256 = await this.runEncryptedDump(tmpPath);
 
       const stat = await fs.promises.stat(tmpPath);
       if (stat.size <= 0) {
         throw new Error('El archivo de respaldo generado está vacío');
       }
 
-      await fs.promises.rename(tmpPath, finalPath);
-      await fs.promises.writeFile(
-        `${finalPath}.sha256`,
-        `${result.sha256}  ${filename}\n`,
-        'utf8',
-      );
+      const checksumPath = `${finalPath}.sha256`;
+      await fs.promises.writeFile(checksumPath, `${sha256}  ${filename}\n`, { mode: 0o600, flag: 'wx' });
+      try {
+        await fs.promises.rename(tmpPath, finalPath);
+      } catch (error) {
+        await fs.promises.rm(checksumPath, { force: true });
+        throw error;
+      }
 
       const deletedExpiredFiles = await this.applyRetentionPolicy(backupDir);
       const finishedAtDate = new Date();
@@ -185,7 +197,7 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
         finishedAt: finishedAtDate.toISOString(),
         durationMs: finishedAtDate.getTime() - startedAtDate.getTime(),
         sizeBytes: stat.size,
-        sha256: result.sha256,
+        sha256,
         deletedExpiredFiles,
       };
 
@@ -262,193 +274,90 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  private async executeDump(
-    tmpPath: string,
-  ): Promise<{ engine: BackupEngine; sha256: string }> {
-    const forcedEngine = this.configService.get<string>('BACKUP_ENGINE');
-    if (forcedEngine !== 'typeorm-sql') {
-      try {
-        const sha256 = await this.runPgDump(tmpPath);
-        return { engine: 'pg_dump', sha256 };
-      } catch (error: any) {
-        if (error?.code === 'ENOENT') {
-          await fs.promises.rm(tmpPath, { force: true }).catch(() => undefined);
-          this.logger.warn(
-            'pg_dump no está disponible en el entorno actual; usando motor typeorm-sql.',
-          );
-        } else {
-          throw error;
-        }
-      }
-    }
-
-    const sha256 = await this.runTypeOrmSqlBackup(tmpPath);
-    return { engine: 'typeorm-sql', sha256 };
+  private waitForProcess(child: ReturnType<typeof spawn>, name: string): Promise<void> {
+    let stderr = '';
+    child.stderr?.on('data', (chunk: Buffer) => {
+      if (stderr.length < 4096) stderr += chunk.toString('utf8');
+    });
+    return new Promise((resolve, reject) => {
+      child.once('error', reject);
+      child.once('close', (status, signal) => {
+        if (status === 0) resolve();
+        else reject(new Error(`${name} terminó con estado ${status ?? signal}: ${stderr.trim()}`));
+      });
+    });
   }
 
-  private async runPgDump(tmpPath: string): Promise<string> {
-    const dbHost = this.configService.get<string>('DB_HOST') || 'localhost';
-    const dbPort = this.configService.get<string>('DB_PORT') || '5432';
-    const dbUser = this.configService.get<string>('DB_USER') || 'postgres';
-    const dbPass = this.configService.get<string>('DB_PASS') || '';
-    const dbName =
-      this.configService.get<string>('DB_NAME') || 'auth_platform';
+  private async runEncryptedDump(tmpPath: string): Promise<string> {
+    const config = this.configService;
+    const publicKey = path.resolve(config.getOrThrow<string>('BACKUP_GPG_PUBLIC_KEY_FILE'));
+    const recipient = config.getOrThrow<string>('BACKUP_GPG_RECIPIENT');
+    const gpgBinary = config.get<string>('BACKUP_GPG_BINARY') || 'gpg';
+    const pgDumpBinary = config.get<string>('BACKUP_PG_DUMP_BINARY') || 'pg_dump';
+    const keyring = await fs.promises.mkdtemp(path.join(tmpdir(), 'yah-gpg-'));
+    const gpg = ['--homedir', keyring, '--batch', '--no-tty', '--no-autostart'];
 
-    return new Promise((resolve, reject) => {
-      const child = spawn(
-        'pg_dump',
-        [
-          '--no-owner',
-          '--no-acl',
-          '-h',
-          dbHost,
-          '-p',
-          String(dbPort),
-          '-U',
-          dbUser,
-          '-d',
-          dbName,
-        ],
-        {
-          env: { ...process.env, PGPASSWORD: dbPass },
-          shell: false,
-          stdio: ['ignore', 'pipe', 'pipe'],
-        },
-      );
+    try {
+      const armoredKey = await fs.promises.readFile(publicKey, 'utf8');
+      if (!armoredKey.trimStart().startsWith('-----BEGIN PGP PUBLIC KEY BLOCK-----') ||
+          armoredKey.includes('-----BEGIN PGP PRIVATE KEY BLOCK-----')) {
+        throw new Error('El respaldo requiere una clave pública OpenPGP en formato ASCII');
+      }
+      const candidate = path.join(keyring, 'recipient.asc');
+      await fs.promises.writeFile(candidate, armoredKey, { mode: 0o600, flag: 'wx' });
+      const inspect = spawn(gpgBinary, [...gpg, '--with-colons', '--show-keys', candidate], {
+        stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      });
+      let metadata = '';
+      inspect.stdout.on('data', (chunk: Buffer) => { metadata += chunk.toString('utf8'); });
+      await this.waitForProcess(inspect, 'gpg --show-keys');
+      const records = metadata.split(/\r?\n/);
+      const fingerprint = records.find((record) => record.startsWith('fpr:'))?.split(':')[9];
+      if (records.filter((record) => record.startsWith('pub:')).length !== 1 ||
+          fingerprint?.toUpperCase() !== recipient.toUpperCase()) {
+        throw new Error('La huella del archivo de clave pública no coincide con BACKUP_GPG_RECIPIENT');
+      }
 
-      let stderr = '';
-      child.stderr.on('data', (chunk: Buffer) => {
-        if (stderr.length < 4096) {
-          stderr += chunk.toString('utf8');
-        }
+      const dump = spawn(pgDumpBinary, [
+        '--format=custom', '--no-password', '--no-owner', '--no-acl',
+        '--host', config.get<string>('DB_HOST') || 'localhost',
+        '--port', config.get<string>('DB_PORT') || '5432',
+        '--username', config.get<string>('DB_USER') || 'postgres',
+        '--dbname', config.get<string>('DB_NAME') || 'auth_platform',
+      ], {
+        env: { ...process.env, PGPASSWORD: config.get<string>('DB_PASS') || '' },
+        stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true,
+      });
+
+      const encrypt = spawn(gpgBinary, [...gpg,
+        '--encrypt', '--recipient-file', candidate, '--output', '-', '--'], {
+        stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
       });
 
       const hash = createHash('sha256');
-      const gzip = zlib.createGzip();
-      const hashTransform = new Transform({
+      const checksum = new Transform({
         transform(chunk, _encoding, callback) {
           hash.update(chunk);
           callback(null, chunk);
         },
       });
-      const outStream = fs.createWriteStream(tmpPath, { mode: 0o600 });
-
-      let settled = false;
-      const fail = (err: Error) => {
-        if (settled) return;
-        settled = true;
-        gzip.destroy();
-        hashTransform.destroy();
-        outStream.destroy();
-        reject(err);
-      };
-
-      child.once('error', (err) => fail(err));
-
-      const pipePromise = pipeline(
-        child.stdout,
-        gzip,
-        hashTransform,
-        outStream,
-      );
-      const exitPromise = new Promise<void>((resExit, rejExit) => {
-        child.once('close', (code, signal) => {
-          if (code === 0) {
-            resExit();
-          } else {
-            rejExit(
-              new Error(
-                `pg_dump finalizó con código ${code ?? signal}: ${stderr.trim()}`,
-              ),
-            );
-          }
-        });
-      });
-
-      Promise.all([pipePromise, exitPromise])
-        .then(() => {
-          if (!settled) {
-            settled = true;
-            resolve(hash.digest('hex'));
-          }
-        })
-        .catch((err) => fail(err));
-    });
-  }
-
-  private async runTypeOrmSqlBackup(tmpPath: string): Promise<string> {
-    if (!this.dataSource || !this.dataSource.isInitialized) {
-      throw new Error('La conexión a la base de datos no está inicializada');
-    }
-
-    const hash = createHash('sha256');
-    const gzip = zlib.createGzip();
-    const hashTransform = new Transform({
-      transform(chunk, _encoding, callback) {
-        hash.update(chunk);
-        callback(null, chunk);
-      },
-    });
-    const outStream = fs.createWriteStream(tmpPath, { mode: 0o600 });
-
-    const pipePromise = pipeline(gzip, hashTransform, outStream);
-
-    const writeChunk = async (text: string): Promise<void> => {
-      if (!gzip.write(text, 'utf8')) {
-        await new Promise<void>((resolve) => gzip.once('drain', resolve));
+      const operations = [
+        this.waitForProcess(dump, 'pg_dump'),
+        this.waitForProcess(encrypt, 'gpg --encrypt'),
+        pipeline(dump.stdout, encrypt.stdin),
+        pipeline(encrypt.stdout, checksum, fs.createWriteStream(tmpPath, { mode: 0o600, flags: 'wx' })),
+      ];
+      try {
+        await Promise.all(operations);
+      } catch (error) {
+        dump.kill();
+        encrypt.kill();
+        await Promise.allSettled(operations);
+        throw error;
       }
-    };
-
-    try {
-      await writeChunk(
-        `-- POS YAH Periodic Backup\n-- Generated at: ${new Date().toISOString()}\nSET client_encoding = 'UTF8';\nBEGIN;\n\n`,
-      );
-
-      const tablesResult: Array<{ table_name: string }> =
-        await this.dataSource.query(
-          `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name ASC`,
-        );
-
-      for (const { table_name: tableName } of tablesResult) {
-        const columnsResult: Array<{ column_name: string }> =
-          await this.dataSource.query(
-            `SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = $1 ORDER BY ordinal_position ASC`,
-            [tableName],
-          );
-
-        const columnNames = columnsResult.map((c) => c.column_name);
-        if (columnNames.length === 0) {
-          continue;
-        }
-
-        const escapedTable = this.escapeIdentifier(tableName);
-        const escapedCols = columnNames
-          .map((col) => `"${this.escapeIdentifier(col)}"`)
-          .join(', ');
-
-        const rows: Array<Record<string, unknown>> =
-          await this.dataSource.query(`SELECT * FROM "public"."${escapedTable}"`);
-
-        await writeChunk(`-- Table: ${tableName} (${rows.length} rows)\n`);
-        for (const row of rows) {
-          const values = columnNames
-            .map((col) => this.serializeSqlValue(row[col]))
-            .join(', ');
-          await writeChunk(
-            `INSERT INTO "public"."${escapedTable}" (${escapedCols}) VALUES (${values});\n`,
-          );
-        }
-        await writeChunk('\n');
-      }
-
-      await writeChunk('COMMIT;\n');
-      gzip.end();
-      await pipePromise;
       return hash.digest('hex');
-    } catch (error) {
-      gzip.destroy();
-      await pipePromise.catch(() => undefined);
-      throw error;
+    } finally {
+      await fs.promises.rm(keyring, { recursive: true, force: true });
     }
   }
 
@@ -488,7 +397,7 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
         if (
           entry.isFile() &&
           entry.name.startsWith('yah_backup_') &&
-          entry.name.endsWith('.sql.gz')
+          entry.name.endsWith('.dump.gpg')
         ) {
           const fullPath = path.join(backupDir, entry.name);
           const stat = await fs.promises.stat(fullPath);
@@ -541,34 +450,8 @@ export class BackupsService implements OnModuleInit, OnModuleDestroy {
     await fs.promises.writeFile(
       historyPath,
       JSON.stringify(updated, null, 2),
-      'utf8',
+      { encoding: 'utf8', mode: 0o600 },
     );
-  }
-
-  private escapeIdentifier(identifier: string): string {
-    return identifier.replace(/"/g, '""');
-  }
-
-  private serializeSqlValue(value: unknown): string {
-    if (value === null || value === undefined) {
-      return 'NULL';
-    }
-    if (typeof value === 'boolean') {
-      return value ? 'TRUE' : 'FALSE';
-    }
-    if (typeof value === 'number') {
-      return Number.isFinite(value) ? String(value) : 'NULL';
-    }
-    if (value instanceof Date) {
-      return `'${value.toISOString()}'`;
-    }
-    if (Buffer.isBuffer(value)) {
-      return `'\\x${value.toString('hex')}'`;
-    }
-    if (typeof value === 'object') {
-      return `'${JSON.stringify(value).replace(/'/g, "''")}'`;
-    }
-    return `'${String(value).replace(/'/g, "''")}'`;
   }
 
   private formatTimestamp(date: Date): string {

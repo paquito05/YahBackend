@@ -18,10 +18,15 @@ services:
       PORT: ${PORT:-3000}
       DB_HOST: ${DB_HOST:-postgres}
       REDIS_HOST: ${REDIS_HOST:-redis}
+      REDIS_PORT: '6379'
       BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
       BACKUP_DIR: ${BACKUP_DIR:-/app/backups}
       BACKUP_INTERVAL_MINUTES: ${BACKUP_INTERVAL_MINUTES:-360}
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-7}
+      BACKUP_GPG_PUBLIC_KEY_FILE: ${BACKUP_GPG_PUBLIC_KEY_FILE:-/app/backups/recipient.asc}
+      BACKUP_GPG_RECIPIENT: ${BACKUP_GPG_RECIPIENT:-}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-600}
+      AUTH_RATE_LIMIT_PER_MINUTE: ${AUTH_RATE_LIMIT_PER_MINUTE:-30}
     volumes:
       - backups_data:/app/backups
     networks:

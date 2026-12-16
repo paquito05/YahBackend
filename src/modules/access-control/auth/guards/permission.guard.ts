@@ -1,30 +1,27 @@
 import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PERMISSION_KEY } from '../decorators/permission.decorator';
-import { AuthorizationService } from '../authorization.service';
+import { WorkspaceUser } from '../authorization.service';
 
 @Injectable()
 export class PermissionGuard implements CanActivate {
-  constructor(
-    private reflector: Reflector,
-    private authorization: AuthorizationService,
-  ) {}
+  constructor(private readonly reflector: Reflector) {}
 
-  async canActivate(context: ExecutionContext): Promise<boolean> {
-    const permission = this.reflector.get<{
-      resource: string;
-      action: string;
-    }>(PERMISSION_KEY, context.getHandler());
+  canActivate(context: ExecutionContext): boolean {
+    if (context.getType() !== 'http') return true;
+    const required = this.reflector.getAllAndOverride<string[]>(
+      PERMISSION_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (!required) return true;
 
-    if (!permission) return true;
-
-    const request = context.switchToHttp().getRequest();
-    const userId = request.user.sub;
-
-    return this.authorization.hasPermission(
-      userId,
-      permission.resource,
-      permission.action,
+    const { user } = context
+      .switchToHttp()
+      .getRequest<{ user?: WorkspaceUser }>();
+    return (
+      !!user &&
+      (user.isSuperAdmin ||
+        required.some((code) => user.permissions.includes(code)))
     );
   }
 }

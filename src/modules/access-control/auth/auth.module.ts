@@ -6,11 +6,14 @@ import { Session } from '../sessions/entities/session.entity';
 import { User } from '../users/entities/user.entity';
 import { CompaniesModule } from '../../tenant/companies/companies.module';
 import { Module } from '@nestjs/common';
+import { APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { AuthorizationService } from './authorization.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { TwoFactorService } from './two-factor.service';
+import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { PermissionGuard } from './guards/permission.guard';
 
 @Module({
   imports: [
@@ -30,7 +33,14 @@ import { TwoFactorService } from './two-factor.service';
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy, AuthorizationService, TwoFactorService],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    AuthorizationService,
+    TwoFactorService,
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: PermissionGuard },
+  ],
   exports: [AuthService, AuthorizationService, TwoFactorService],
   controllers: [AuthController],
 })

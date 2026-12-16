@@ -16,14 +16,13 @@ import {
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../access-control/auth/guards/jwt-auth.guard';
 import { BackupAdminGuard } from '../backups/guards/backup-admin.guard';
 import { BlockIpDto } from './dto/block-ip.dto';
 import { FirewallService } from './firewall.service';
 
 @ApiTags('Security - Firewall')
 @ApiBearerAuth('access-token')
-@UseGuards(JwtAuthGuard, BackupAdminGuard)
+@UseGuards(BackupAdminGuard)
 @Controller('firewall')
 export class FirewallController {
   constructor(private readonly firewallService: FirewallService) {}

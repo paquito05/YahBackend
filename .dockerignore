@@ -12,3 +12,8 @@ npm-debug.log
 backups
 *.sql.gz
 *.sql.gz.sha256
+local_data_dump.sql
+**/*.sqlite
+**/*.sqlite3
+**/*.dump
+**/*.dump.gpg

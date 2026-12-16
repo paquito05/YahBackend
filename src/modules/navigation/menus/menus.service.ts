@@ -1,10 +1,12 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, IsNull, DataSource } from 'typeorm';
+import { WorkspaceUser } from '../../access-control/auth/authorization.service';
 import { Menu } from './entities/menu.entity';
 import { CreateMenuDto } from './dto/create-menu.dto';
 import { UpdateMenuDto } from './dto/update-menu.dto';
@@ -39,40 +41,21 @@ export class MenusService {
     });
   }
 
-  async findByCompany(companyId: number, user: any) {
+  private assertCompany(companyId: number, user: WorkspaceUser) {
+    if (!user.isSuperAdmin && user.companyId !== companyId) {
+      throw new ForbiddenException('El menú pertenece a otra empresa');
+    }
+  }
+
+  async findByCompany(companyId: number, user: WorkspaceUser) {
+    this.assertCompany(companyId, user);
     const menus = await this.repo.find({
       where: { companyId, parentId: IsNull() },
       relations: ['children', 'menuPermissions', 'children.menuPermissions', 'menuPermissions.permission', 'children.menuPermissions.permission'],
       order: { order: 'ASC' },
     });
 
-    // Si es Super Admin impersonating (o tiene el wildcard), ve todo
-    if (user.permissions && user.permissions.includes('*')) {
-      return menus;
-    }
-
-    // Obtener permisos frescos de la base de datos para no depender del JWT estático
-    let userPerms = [];
-    if (user.id) {
-      try {
-        const freshPerms = await this.dataSource.query(`
-          SELECT p.code 
-          FROM permissions p
-          JOIN role_permissions rp ON p.id = rp.permission_id
-          JOIN membership_roles mr ON mr.role_id = rp.role_id
-          JOIN memberships m ON m.id = mr.membership_id
-          WHERE m.user_id = $1 AND m.company_id = $2
-        `, [user.id, companyId]);
-        userPerms = freshPerms.map((row) => row.code);
-      } catch (e) {
-        console.error('Error fetching fresh permissions for menu:', e);
-      }
-    }
-    
-    // Fallback al JWT si no se obtuvieron permisos frescos
-    if (userPerms.length === 0) {
-      userPerms = user.permissions || [];
-    }
+    if (user.isSuperAdmin) return menus;
 
     // Función recursiva para filtrar menús y submenús
     const filterMenu = (menu: Menu): Menu | null => {
@@ -91,7 +74,7 @@ export class MenusService {
       // Si tiene permisos requeridos, verificar si el usuario tiene alguno
       if (menu.menuPermissions && menu.menuPermissions.length > 0) {
         const requiredPerms = menu.menuPermissions.map((mp) => mp.permission?.code).filter(Boolean);
-        const hasAccess = requiredPerms.some((rp) => userPerms.includes(rp));
+        const hasAccess = requiredPerms.some((rp) => user.permissions.includes(rp));
         
         // Si no tiene acceso y no tiene hijos permitidos, se oculta
         if (!hasAccess && (!menu.children || menu.children.length === 0)) {
@@ -187,7 +170,8 @@ export class MenusService {
   }
 
   // ---- Module Management (Super Admin) ----
-  async findCompanyModules(companyId: number) {
+  async findCompanyModules(companyId: number, user: WorkspaceUser) {
+    this.assertCompany(companyId, user);
     return this.repo.find({
       where: { companyId, parentId: IsNull() },
       relations: ['children'],

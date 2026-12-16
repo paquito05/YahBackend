@@ -21,12 +21,9 @@ import { OrderService } from '../services/order.service';
 import { CreateOrderDto } from '../dto/create-order.dto';
 import { UpdateOrderDto } from '../dto/update-order.dto';
 import { CreateFrontOrderDto } from '../dto/create-order-front';
-import { UseGuards } from '@nestjs/common';
-import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 
 @ApiTags('Sales - Orders')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('orders')
 export class OrderController {
   constructor(private readonly orderService: OrderService) {}
