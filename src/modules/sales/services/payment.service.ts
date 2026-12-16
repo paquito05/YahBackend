@@ -12,6 +12,16 @@ import { generateInvoicePdf } from '../helpers/pdf-generator.helper';
 import { WhatsappService } from './whatsapp.service';
 import { CashService } from '../../cashier/services/cash.service';
 
+export interface PaymentGatewayMeta {
+  provider?: string;
+  externalPaymentId?: string;
+  status?: string;
+  statusDetail?: string;
+  idempotencyKey?: string;
+  currency?: string;
+  rawMetadata?: Record<string, any>;
+}
+
 @Injectable()
 export class PaymentService {
   constructor(
@@ -36,13 +46,16 @@ export class PaymentService {
       process.env.YAPE_REQUIRE_CONFIRMATION !== 'false'
     ) {
       throw new BadRequestException(
-        'Los pagos con YAPE requieren iniciar y confirmar la transacción en la pasarela (/payments/yape/intent y /payments/yape/confirm)',
+        'Los pagos con YAPE requieren procesarse mediante la pasarela (/payments/mercadopago/charge)',
       );
     }
     return this.executePaymentTransaction(dto);
   }
 
-  async executePaymentTransaction(dto: CreatePaymentDto) {
+  async executePaymentTransaction(
+    dto: CreatePaymentDto,
+    gatewayMeta?: PaymentGatewayMeta,
+  ) {
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
     await queryRunner.startTransaction();
@@ -79,6 +92,13 @@ export class PaymentService {
         order: { id: dto.orderId },
         method: dto.method,
         amount: dto.amount,
+        provider: gatewayMeta?.provider,
+        externalPaymentId: gatewayMeta?.externalPaymentId,
+        status: gatewayMeta?.status ?? 'APPROVED',
+        statusDetail: gatewayMeta?.statusDetail,
+        idempotencyKey: gatewayMeta?.idempotencyKey,
+        currency: gatewayMeta?.currency ?? 'PEN',
+        rawMetadata: gatewayMeta?.rawMetadata,
       });
 
 

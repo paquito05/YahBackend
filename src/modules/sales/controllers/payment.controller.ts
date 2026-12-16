@@ -7,19 +7,22 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Req,
   Res,
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { ApiBody, ApiOperation, ApiParam, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { PaymentService } from '../services/payment.service';
 import { YapeGatewayService } from '../services/yape-gateway.service';
+import { MercadoPagoGatewayService } from '../services/mercadopago-gateway.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
 import { UpdatePaymentDto } from '../dto/update-payment.dto';
 import { CreateYapeIntentDto } from '../dto/create-yape-intent.dto';
 import { ConfirmYapePaymentDto } from '../dto/confirm-yape-payment.dto';
+import { MercadoPagoChargeDto } from '../dto/mercadopago-charge.dto';
 
 @ApiTags('Sales - Payments')
 @ApiBearerAuth()
@@ -29,7 +32,32 @@ export class PaymentController {
   constructor(
     private readonly paymentService: PaymentService,
     private readonly yapeGatewayService: YapeGatewayService,
+    private readonly mercadoPagoGatewayService: MercadoPagoGatewayService,
   ) {}
+
+  @Get('mercadopago/config')
+  @ApiOperation({
+    summary: 'Obtener clave pública y estado de configuración de Mercado Pago',
+  })
+  getMercadoPagoConfig() {
+    return this.mercadoPagoGatewayService.getPublicConfig();
+  }
+
+  @Post('mercadopago/charge')
+  @ApiOperation({
+    summary: 'Procesar cobro real con Mercado Pago (Yape OTP o Tarjeta tokenizada)',
+  })
+  @ApiBody({ type: MercadoPagoChargeDto })
+  chargeWithMercadoPago(
+    @Body() dto: MercadoPagoChargeDto,
+    @Req() req: Request & { user?: { email?: string; companyId?: number } },
+  ) {
+    return this.mercadoPagoGatewayService.processCharge(
+      dto,
+      req.user?.email,
+      req.user?.companyId,
+    );
+  }
 
   @Post('yape/intent')
   @ApiOperation({
