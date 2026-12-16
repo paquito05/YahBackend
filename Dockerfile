@@ -31,7 +31,7 @@ COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/assets ./assets
 
 # Install pg_dump client for periodic database backups and prepare backup dir
-RUN apk add --no-cache postgresql-client && mkdir -p /app/backups
+RUN apk add --no-cache postgresql-client gnupg && mkdir -m 700 -p /app/backups
 
 # Start the application directly with Node (ahorra RAM)
 EXPOSE 3000

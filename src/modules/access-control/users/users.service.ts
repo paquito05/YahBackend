@@ -1,3 +1,5 @@
+import { ForbiddenException } from '@nestjs/common';
+import { WorkspaceUser } from '../auth/authorization.service';
 import {
   BadRequestException,
   Injectable,
@@ -24,8 +26,7 @@ export class UsersService {
   ) {}
 
   private isSystemAdmin(user: any): boolean {
-    const perms = Array.isArray(user?.permissions) ? user.permissions : [];
-    return perms.includes('*') || perms.includes('system.admin');
+    return user?.isSuperAdmin === true;
   }
 
   async create(dto: CreateUserDto, CurrentUser: any) {
@@ -43,7 +44,7 @@ export class UsersService {
     }
 
     if (dto.roleId) {
-      const role = await this.rolesService.findOne(dto.roleId);
+      const role = await this.rolesService.assertCanDelegateRole(dto.roleId, CurrentUser);
       if (role.companyId !== targetCompanyId) {
         throw new BadRequestException('El rol no pertenece a la empresa seleccionada');
       }
@@ -60,15 +61,6 @@ export class UsersService {
         throw new BadRequestException('El correo ya está registrado en esta empresa');
       }
       
-      // Actualizamos sus datos básicos si los mandaron (opcional)
-      if (dto.firstName) user.firstName = dto.firstName;
-      if (dto.lastName) user.lastName = dto.lastName;
-      if (dto.phone) user.phone = dto.phone;
-      if (dto.password) {
-        user.passwordHash = await bcrypt.hash(dto.password, this.SALT_ROUNDS);
-      }
-      
-      user = await this.userRepo.save(user);
     } else {
       // Si no existe, lo creamos
       const passwordHash = dto.password
@@ -91,7 +83,7 @@ export class UsersService {
       await this.rolesService.createMembershipRole({
         membershipId: membership.id,
         roleId: dto.roleId,
-      });
+      }, CurrentUser);
     }
 
     delete user.passwordHash;
@@ -129,9 +121,11 @@ export class UsersService {
     });
   }
 
-  async findOne(id: number) {
+  async findOne(id: number, actor?: WorkspaceUser) {
     const user = await this.userRepo.findOne({
-      where: { id, deletedAt: null },
+      where: actor && !actor.isSuperAdmin
+        ? { id, memberships: { companyId: actor.companyId } }
+        : { id },
     });
     if (!user) throw new NotFoundException('User not found');
     return user;
@@ -153,21 +147,28 @@ export class UsersService {
         ? Number(dto.companyId)
         : Number(currentUser?.companyId);
 
+    const membership = user.memberships.find(m => m.companyId === targetCompanyId);
+    if (!isSysAdmin && !membership) {
+      throw new ForbiddenException('El usuario pertenece a otra empresa');
+    }
+
+    const changesUser = Object.keys(dto).some((key) => key !== 'roleId' && key !== 'companyId');
+    if (changesUser) await this.assertCanModifyAccount(user, currentUser);
+
     if (dto.roleId !== undefined && targetCompanyId) {
-      const membership = user.memberships.find(m => m.companyId === targetCompanyId);
       if (membership) {
-        const role = await this.rolesService.findOne(dto.roleId);
+        const role = await this.rolesService.assertCanDelegateRole(dto.roleId, currentUser);
         if (role.companyId !== targetCompanyId) {
           throw new BadRequestException('El rol no pertenece a la empresa del usuario');
         }
         if (membership.membershipRoles && membership.membershipRoles.length > 0) {
           const memRole = membership.membershipRoles[0];
-          await this.rolesService.updateMembershipRole(memRole.id, { roleId: dto.roleId });
+          await this.rolesService.updateMembershipRole(memRole.id, { roleId: dto.roleId }, currentUser);
         } else {
           await this.rolesService.createMembershipRole({
             membershipId: membership.id,
             roleId: dto.roleId,
-          });
+          }, currentUser);
         }
       }
     }
@@ -189,8 +190,25 @@ export class UsersService {
   return saved;
   }
 
-  async remove(id: number) {
-    const user = await this.findOne(id);
+  private async assertCanModifyAccount(user: User, actor: WorkspaceUser) {
+    if (actor.isSuperAdmin) return;
+    if (!user.memberships.length || user.memberships.some(({ companyId }) => companyId !== actor.companyId)) {
+      throw new ForbiddenException('La cuenta pertenece a otra empresa o es compartida');
+    }
+    for (const membership of user.memberships) {
+      for (const { roleId } of membership.membershipRoles) {
+        await this.rolesService.assertCanDelegateRole(roleId, actor);
+      }
+    }
+  }
+
+  async remove(id: number, actor: WorkspaceUser) {
+    const user = await this.userRepo.findOne({
+      where: { id },
+      relations: ['memberships', 'memberships.membershipRoles'],
+    });
+    if (!user) throw new NotFoundException('User not found');
+    await this.assertCanModifyAccount(user, actor);
     user.isActive = false;
     return this.userRepo.softRemove(user);
   }

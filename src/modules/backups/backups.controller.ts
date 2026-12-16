@@ -1,12 +1,11 @@
 import { Controller, Get, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../access-control/auth/guards/jwt-auth.guard';
 import { BackupsService } from './backups.service';
 import { BackupAdminGuard } from './guards/backup-admin.guard';
 
 @ApiTags('Backups')
 @ApiBearerAuth('access-token')
-@UseGuards(JwtAuthGuard, BackupAdminGuard)
+@UseGuards(BackupAdminGuard)
 @Controller('backups')
 export class BackupsController {
   constructor(private readonly backupsService: BackupsService) {}

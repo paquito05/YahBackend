@@ -9,11 +9,9 @@ import {
   Post,
   Res,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import { Response } from 'express';
 import { ApiBody, ApiOperation, ApiParam, ApiTags, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from 'src/modules/access-control/auth/guards/jwt-auth.guard';
 import { PaymentService } from '../services/payment.service';
 import { YapeGatewayService } from '../services/yape-gateway.service';
 import { CreatePaymentDto } from '../dto/create-payment.dto';
@@ -23,7 +21,6 @@ import { ConfirmYapePaymentDto } from '../dto/confirm-yape-payment.dto';
 
 @ApiTags('Sales - Payments')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('payments')
 export class PaymentController {
   constructor(

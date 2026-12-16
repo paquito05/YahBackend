@@ -48,24 +48,23 @@ export class TablesService {
     }
   }
 
-  async findByOne(id: number) {
-    const products = await this.tableRepository.findOne({
-      where: { id },
+  async findByOne(id: number, companyId?: number) {
+    const table = await this.tableRepository.findOne({
+      where: companyId === undefined ? { id } : { id, company: { id: companyId } },
     });
 
-    if (!products) throw new NotFoundException('No se encontro el producto');
-    return products;
+    if (!table) throw new NotFoundException('No se encontró la mesa');
+    return table;
   }
 
-  async update(id: number, dto: updateTable) {
-    const product = await this.findByOne(id);
+  async update(id: number, dto: updateTable, companyId?: number) {
+    const product = await this.findByOne(id, companyId);
     Object.assign(product, dto);
     return this.tableRepository.save(product);
   }
 
-  async remove(id: number) {
-    const product = await this.findByOne(id);
-    if (!product) throw new NotFoundException('No se encontro el producto');
+  async remove(id: number, companyId?: number) {
+    const product = await this.findByOne(id, companyId);
     return this.tableRepository.remove(product);
   }
 }

@@ -1,3 +1,4 @@
+import { WorkspaceUser } from '../../access-control/auth/authorization.service';
 import {
   ConflictException,
   Injectable,
@@ -153,8 +154,9 @@ export class CompaniesService {
     }
   }
 
-  findAll() {
-    return this.companyRepo.find();
+  findAll(user?: WorkspaceUser) {
+    if (!user || user.isSuperAdmin) return this.companyRepo.find();
+    return this.companyRepo.findBy({ memberships: { userId: user.sub, status: 'ACTIVE' } });
   }
 
   async getCompaniesMetrics() {
@@ -192,8 +194,11 @@ export class CompaniesService {
     }
   }
 
-  async findOne(id: number) {
-    const company = await this.companyRepo.findOne({ where: { id } });
+  async findOne(id: number, user?: WorkspaceUser) {
+    const where = !user || user.isSuperAdmin
+      ? { id }
+      : { id, memberships: { userId: user.sub, status: 'ACTIVE' as const } };
+    const company = await this.companyRepo.findOneBy(where);
     if (!company) throw new NotFoundException('Empresa no encontrada');
     return company;
   }

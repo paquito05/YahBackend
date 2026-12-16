@@ -97,3 +97,32 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Controles de seguridad para revisión
+
+### R4 · Respaldos PostgreSQL
+
+El planificador y la ruta administrativa de respaldos usan el mismo proceso. Se transmite el volcado de PostgreSQL directamente a GnuPG y solo se publica el archivo cifrado completo. La retención y la bitácora se mantienen para los nuevos archivos `.dump.gpg`.
+
+1. Prepara una clave pública OpenPGP en formato ASCII y comprueba su huella completa. Guarda la clave privada con el responsable de la restauración, fuera del servidor de la API.
+2. Configura `BACKUP_GPG_PUBLIC_KEY_FILE` y `BACKUP_GPG_RECIPIENT`. El valor predeterminado de la ruta en Docker es `/app/backups/recipient.asc` en el volumen privado de respaldos. Si falta la configuración, el planificador permanece desactivado y la ejecución manual indica que falta la clave.
+3. Configura `BACKUP_INTERVAL_MINUTES`, `BACKUP_RETENTION_DAYS`, `BACKUP_MAX_FILES` y, si corresponde, `BACKUP_RUN_ON_STARTUP`. Una cuenta de plataforma puede ejecutar `POST /backups/run` y consultar la bitácora. En Windows, `BACKUP_PG_DUMP_BINARY` y `BACKUP_GPG_BINARY` permiten indicar rutas absolutas.
+4. En un entorno privado de recuperación, verifica el SHA-256 y descifra una copia con `gpg --output recuperacion.dump --decrypt copia.dump.gpg`. Si el descifrado termina correctamente, importa a una base vacía con `pg_restore --exit-on-error --single-transaction --no-owner --no-privileges --dbname yah_restauracion recuperacion.dump`. Verifica los registros y elimina el archivo temporal.
+
+Restringe el acceso al volumen o al almacenamiento de producción. Los volcados versionados se retiran del árbol actual y pueden seguir en el historial. Si existen respaldos antiguos `.sql.gz`, revisa su migración y custodia por separado.
+
+### R5 y R6 · Autenticación y roles
+
+NestJS exige un JWT de acceso para las rutas de controladores HTTP. Las excepciones explícitas son el inicio y recuperación de sesión y la ruta raíz de estado. Swagger y las imágenes públicas siguen sirviéndose como recursos HTTP fuera de los controladores de negocio.
+
+El backend reconstruye el rol y los permisos consultando las membresías activas de PostgreSQL. Los reportes usan la empresa de esa sesión. La administración de roles valida la empresa, el permiso del actor y los permisos que puede delegar. Angular consulta `GET /auth/me` con la cookie de sesión (también disponible como `GET /auth/session`) para recuperar los roles y permisos vigentes. El PR de Angular se integra en su repositorio.
+
+### R9 · Límite de peticiones
+
+El límite HTTP es de 600 peticiones por minuto por IP. Inicio de sesión, verificación, renovación y recuperación comparten un límite adicional de 30 por minuto por IP. Ajusta los valores con `RATE_LIMIT_PER_MINUTE` y `AUTH_RATE_LIMIT_PER_MINUTE`. Una respuesta limitada devuelve HTTP 429 y `Retry-After`.
+
+Si se opera detrás de un proxy que sobrescribe los encabezados reenviados, indica solo las IP o redes de esos proxies en `TRUST_PROXY_CIDRS`, separadas por comas. El contador es local a cada instancia. El límite compartido entre réplicas y la mitigación de DDoS en infraestructura deben configurarse donde se publica la API.
+
+### Pruebas reproducibles
+
+Ejecuta `npm test -- --runInBand http-security`. La prueba de integración usa una base simulada para demostrar 401 sin sesión, 403 sin permiso, el alcance de la empresa autenticada y 429 después de superar el límite. Ejecuta el procedimiento de respaldo y restauración con datos ficticios para obtener la evidencia de R4.

@@ -8,10 +8,11 @@ import {
   Delete,
   Query,
   ParseIntPipe,
-  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Permission } from '../auth/decorators/permission.decorator';
+import { WorkspaceUser } from '../auth/authorization.service';
 import { RolesService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -22,23 +23,27 @@ import { CreateMembershipRoleDto } from './dto/create-membership-role.dto';
 
 @ApiTags('Roles')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@Permission('roles.manage', 'settings.autorizacion')
 @Controller('roles')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
   @Post()
   @ApiOperation({ summary: 'Crear rol' })
-  create(@Body() dto: CreateRoleDto) {
-    return this.rolesService.create(dto);
+  create(@CurrentUser() actor: WorkspaceUser, @Body() dto: CreateRoleDto) {
+    return this.rolesService.create(dto, actor);
   }
 
   @Get()
   @ApiOperation({ summary: 'Listar roles por empresa' })
-  findAll(@Query('companyId', ParseIntPipe) companyId: number) {
-    return this.rolesService.findAll(companyId);
+  findAll(
+    @CurrentUser() actor: WorkspaceUser,
+    @Query('companyId', ParseIntPipe) companyId: number,
+  ) {
+    return this.rolesService.findAll(companyId, actor);
   }
 
+  @Permission('system.admin')
   @Get('global')
   @ApiOperation({ summary: 'Listar todos los roles (super admin)' })
   findAllGlobal() {
@@ -47,30 +52,44 @@ export class RolesController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Obtener rol por ID' })
-  findOne(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.findOne(id);
+  findOne(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.findOne(id, actor);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Actualizar rol' })
-  update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateRoleDto) {
-    return this.rolesService.update(id, dto);
+  update(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: UpdateRoleDto,
+  ) {
+    return this.rolesService.update(id, dto, actor);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Eliminar rol' })
-  remove(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.remove(id);
+  remove(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.remove(id, actor);
   }
 
   //-------ROLE PERMISSIONS-------
 
   @Post('role-permission')
   @ApiOperation({ summary: 'Asignar permiso a un rol' })
-  createRolePermission(@Body() dto: CreateRolePermissionDto) {
-    return this.rolesService.createRolePermission(dto);
+  createRolePermission(
+    @CurrentUser() actor: WorkspaceUser,
+    @Body() dto: CreateRolePermissionDto,
+  ) {
+    return this.rolesService.createRolePermission(dto, actor);
   }
 
+  @Permission('system.admin')
   @Get('role-permission')
   @ApiOperation({ summary: 'Listar todos los role-permissions' })
   findAllRolePermission() {
@@ -79,36 +98,50 @@ export class RolesController {
 
   @Get('role-permission/:roleId')
   @ApiOperation({ summary: 'Permisos por rol' })
-  findByRolePermission(@Param('roleId', ParseIntPipe) roleId: number) {
-    return this.rolesService.findByRolePermission(roleId);
+  findByRolePermission(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('roleId', ParseIntPipe) roleId: number,
+  ) {
+    return this.rolesService.findByRolePermission(roleId, actor);
   }
 
   @Get('role-permission/detail/:id')
-  findOneRolePermission(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.findOneRolePermission(id);
+  findOneRolePermission(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.findOneRolePermission(id, actor);
   }
 
   @Patch('role-permission/:id')
   updateRolePermission(
+    @CurrentUser() actor: WorkspaceUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateRolePermissionDto,
   ) {
-    return this.rolesService.updateRolePermission(id, dto);
+    return this.rolesService.updateRolePermission(id, dto, actor);
   }
 
   @Delete('role-permission/:id')
-  removeRolePermission(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.removeRolePermission(id);
+  removeRolePermission(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.removeRolePermission(id, actor);
   }
 
   //-------MEMBERSHIP ROLES-------
 
   @Post('membership-role')
   @ApiOperation({ summary: 'Asignar rol a un membership' })
-  createMembershipRole(@Body() dto: CreateMembershipRoleDto) {
-    return this.rolesService.createMembershipRole(dto);
+  createMembershipRole(
+    @CurrentUser() actor: WorkspaceUser,
+    @Body() dto: CreateMembershipRoleDto,
+  ) {
+    return this.rolesService.createMembershipRole(dto, actor);
   }
 
+  @Permission('system.admin')
   @Get('membership-role')
   @ApiOperation({ summary: 'Listar todos los membership-roles' })
   findAllMembershipRole() {
@@ -118,26 +151,34 @@ export class RolesController {
   @Get('membership-role/:membershipId')
   @ApiOperation({ summary: 'Roles por membership' })
   findByMembershipRole(
+    @CurrentUser() actor: WorkspaceUser,
     @Param('membershipId', ParseIntPipe) membershipId: number,
   ) {
-    return this.rolesService.findByMembershipRole(membershipId);
+    return this.rolesService.findByMembershipRole(membershipId, actor);
   }
 
   @Get('membership-role/detail/:id')
-  findOneMembershipRole(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.findOneMembershipRole(id);
+  findOneMembershipRole(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.findOneMembershipRole(id, actor);
   }
 
   @Patch('membership-role/:id')
   updateMembershipRole(
+    @CurrentUser() actor: WorkspaceUser,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateMembershipRoleDto,
   ) {
-    return this.rolesService.updateMembershipRole(id, dto);
+    return this.rolesService.updateMembershipRole(id, dto, actor);
   }
 
   @Delete('membership-role/:id')
-  removeMembershipRole(@Param('id', ParseIntPipe) id: number) {
-    return this.rolesService.removeMembershipRole(id);
+  removeMembershipRole(
+    @CurrentUser() actor: WorkspaceUser,
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.rolesService.removeMembershipRole(id, actor);
   }
 }

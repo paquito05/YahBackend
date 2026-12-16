@@ -1,9 +1,10 @@
-import { Controller, Post, Body, UseGuards, Get, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { Controller, Post, Body, Get, Header, Req, Res, UnauthorizedException } from '@nestjs/common';
 import { Response, Request } from 'express';
 import { randomUUID } from 'crypto';
 import { AuthService } from './auth.service';
-import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { LoginDto } from './dto/login.dto';
+import { Public } from './decorators/public.decorator';
+import { WorkspaceUser } from './authorization.service';
 import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto';
 import { ResendTwoFactorDto } from './dto/resend-two-factor.dto';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -70,6 +71,7 @@ export class AuthController {
     return rest;
   }
 
+  @Public()
   @Post('login')
   @ApiOperation({ summary: 'Login' })
   @ApiBody({ type: LoginDto })
@@ -79,6 +81,7 @@ export class AuthController {
     return this.sanitizeAuthResponse(data);
   }
 
+  @Public()
   @Post('verify-credentials')
   @ApiOperation({ summary: 'Verify Credentials and return companies' })
   @ApiBody({ type: LoginDto })
@@ -86,6 +89,7 @@ export class AuthController {
     return this.auth.verifyCredentials(dto);
   }
 
+  @Public()
   @Post('verify-2fa')
   @ApiOperation({ summary: 'Verify 2FA OTP code and return companies' })
   @ApiBody({ type: VerifyTwoFactorDto })
@@ -93,6 +97,7 @@ export class AuthController {
     return this.auth.verifyTwoFactor(dto);
   }
 
+  @Public()
   @Post('resend-2fa')
   @ApiOperation({ summary: 'Resend 2FA OTP code by email' })
   @ApiBody({ type: ResendTwoFactorDto })
@@ -100,6 +105,7 @@ export class AuthController {
     return this.auth.resendTwoFactor(dto);
   }
 
+  @Public()
   @Post('refresh')
   @ApiOperation({ summary: 'Refresh access token using a refresh token cookie' })
   async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
@@ -112,7 +118,6 @@ export class AuthController {
     return this.sanitizeAuthResponse(data);
   }
 
-  @UseGuards(JwtAuthGuard)
   @Post('switch-workspace')
   @ApiOperation({ summary: 'Switch workspace and return new token' })
   @ApiBody({ schema: { type: 'object', properties: { companyId: { type: 'number' } } } })
@@ -122,6 +127,7 @@ export class AuthController {
     return this.sanitizeAuthResponse(data);
   }
 
+  @Public()
   @Post('logout')
   @ApiOperation({ summary: 'Logout and clear auth cookies' })
   async logout(@Res({ passthrough: true }) res: Response) {
@@ -129,23 +135,17 @@ export class AuthController {
     return { message: 'Logged out' };
   }
 
-  @UseGuards(JwtAuthGuard)
   @Get('my-companies')
   @ApiOperation({ summary: 'Get available companies for the logged in user' })
   async myCompanies(@Req() req) {
     return this.auth.getMyCompanies(req.user.sub);
   }
 
-  @UseGuards(JwtAuthGuard)
-  @Get('me')
+  @Get(['me', 'session'])
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Get current authenticated session context' })
-  async me(@Req() req) {
-    return {
-      userId: req.user.sub,
-      email: req.user.email,
-      companyId: req.user.companyId,
-      roles: req.user.roles || [],
-      permissions: req.user.permissions || [],
-    };
+  me(@Req() req: Request & { user: WorkspaceUser }) {
+    const { sub, email, firstName, lastName, companyId, roles, permissions, isSuperAdmin } = req.user;
+    return { userId: sub, email, firstName, lastName, companyId, roles, permissions, isSuperAdmin };
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, Between, LessThanOrEqual, MoreThanOrEqual } from 'typeorm';
+import { Repository, Between } from 'typeorm';
 import { Order } from '../../../modules/sales/entities/order.entity';
 import { Payment } from '../../../modules/sales/entities/payment.entity';
 import { CashMovement } from '../../../modules/cashier/entities/cash-movement.entity';
@@ -19,14 +19,14 @@ export class ReportsService {
     private readonly tableRepo: Repository<Table>,
   ) {}
 
-  async getDashboardData(date?: Date) {
+  async getDashboardData(companyId: number, date?: Date) {
     const targetDate = date || new Date();
     const startOfDay = new Date(targetDate.setHours(0, 0, 0, 0));
     const endOfDay = new Date(targetDate.setHours(23, 59, 59, 999));
 
     // 1. KPIs (Sales today, orders count, avg ticket)
     const todaysOrders = await this.orderRepo.find({
-      where: { fecha: Between(startOfDay, endOfDay) },
+      where: { company: { id: companyId }, fecha: Between(startOfDay, endOfDay) },
       relations: ['payments', 'table'],
       order: { fecha: 'DESC' }
     });
@@ -40,7 +40,7 @@ export class ReportsService {
     const avgTicket = totalOrders > 0 ? totalRevenue / totalOrders : 0;
 
     // 2. Table Status
-    const tables = await this.tableRepo.find();
+    const tables = await this.tableRepo.findBy({ company: { id: companyId } });
     const tableStatus = {
       available: tables.filter(t => t.state === 'available').length,
       occupied: tables.filter(t => t.state === 'occupied').length,
@@ -85,9 +85,9 @@ export class ReportsService {
   }
 
   /** Resumen de ventas en un rango de fechas */
-  async salesSummary(from: Date, to: Date) {
+  async salesSummary(companyId: number, from: Date, to: Date) {
     const orders = await this.orderRepo.find({
-      where: { state: 'PAGADO', fecha: Between(from, to) },
+      where: { company: { id: companyId }, state: 'PAGADO', fecha: Between(from, to) },
       relations: ['orderDetails', 'payments'],
     });
 
@@ -101,9 +101,9 @@ export class ReportsService {
   }
 
   /** Ventas agrupadas por método de pago */
-  async salesByPaymentMethod(from: Date, to: Date) {
+  async salesByPaymentMethod(companyId: number, from: Date, to: Date) {
     const payments = await this.paymentRepo.find({
-      where: { order: { state: 'PAGADO', fecha: Between(from, to) } },
+      where: { order: { company: { id: companyId }, state: 'PAGADO', fecha: Between(from, to) } },
       relations: ['order'],
     });
 
@@ -115,9 +115,9 @@ export class ReportsService {
   }
 
   /** Ventas agrupadas por tipo de pedido (MESA, DOMICILIO, etc.) */
-  async salesByOrderType(from: Date, to: Date) {
+  async salesByOrderType(companyId: number, from: Date, to: Date) {
     const orders = await this.orderRepo.find({
-      where: { state: 'PAGADO', fecha: Between(from, to) },
+      where: { company: { id: companyId }, state: 'PAGADO', fecha: Between(from, to) },
       relations: ['payments'],
     });
 
@@ -132,9 +132,9 @@ export class ReportsService {
   }
 
   /** Movimientos de caja en un rango de fechas */
-  async cashMovementReport(from: Date, to: Date) {
+  async cashMovementReport(companyId: number, from: Date, to: Date) {
     const movements = await this.cashMovementRepo.find({
-      where: { fecha: Between(from, to) },
+      where: { cash: { company: { id: companyId } }, fecha: Between(from, to) },
       relations: ['cash'],
     });
 
@@ -149,7 +149,7 @@ export class ReportsService {
     return { from, to, ingresos, egresos, balance: ingresos - egresos, movements };
   }
 
-  async getAnalyticsData(period: string) {
+  async getAnalyticsData(companyId: number, period: string) {
     const now = new Date();
     let startDate: Date, endDate: Date, prevStartDate: Date, prevEndDate: Date;
 
@@ -182,13 +182,13 @@ export class ReportsService {
     }
 
     const currentOrders = await this.orderRepo.find({
-      where: { state: 'PAGADO', fecha: Between(startDate, endDate) },
+      where: { company: { id: companyId }, state: 'PAGADO', fecha: Between(startDate, endDate) },
       relations: ['orderDetails', 'orderDetails.product', 'orderDetails.product.category', 'payments'],
       order: { fecha: 'ASC' }
     });
 
     const prevOrders = await this.orderRepo.find({
-      where: { state: 'PAGADO', fecha: Between(prevStartDate, prevEndDate) },
+      where: { company: { id: companyId }, state: 'PAGADO', fecha: Between(prevStartDate, prevEndDate) },
       relations: ['payments']
     });
 
