@@ -9,3 +9,6 @@ Dockerfile
 npm-debug.log
 .env
 .env.deploy
+backups
+*.sql.gz
+*.sql.gz.sha256

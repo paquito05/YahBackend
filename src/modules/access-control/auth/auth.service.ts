@@ -15,6 +15,9 @@ import { LoginDto } from './dto/login.dto';
 import { User } from 'src/modules/access-control/users/entities/user.entity';
 import { ConfigService } from '@nestjs/config';
 import { CompaniesService } from '../../tenant/companies/companies.service';
+import { TwoFactorService } from './two-factor.service';
+import { VerifyTwoFactorDto } from './dto/verify-two-factor.dto';
+import { ResendTwoFactorDto } from './dto/resend-two-factor.dto';
 
 @Injectable()
 export class AuthService {
@@ -25,6 +28,7 @@ export class AuthService {
     private readonly sessionRepo: Repository<Session>,
     private config: ConfigService,
     private readonly companiesService: CompaniesService,
+    private readonly twoFactorService: TwoFactorService,
   ) {}
 
   async login(dto: LoginDto) {
@@ -40,6 +44,12 @@ export class AuthService {
       if (!isValid) {
         throw new UnauthorizedException('Invalid credentials');
       }
+
+      this.twoFactorService.consumeVerifiedToken(
+        dto.twoFactorToken,
+        user.id,
+        user.email,
+      );
 
       const isSuperAdmin = user.memberships?.some(
         (m) =>
@@ -339,6 +349,54 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
+    const payload = await this.buildVerifiedCompaniesPayload(user);
+
+    if (this.twoFactorService.isEnabled()) {
+      return this.twoFactorService.createChallenge(user);
+    }
+
+    return payload;
+  }
+
+  async verifyTwoFactor(dto: VerifyTwoFactorDto) {
+    const { email, twoFactorToken } = this.twoFactorService.verifyChallenge(
+      dto.tempToken,
+      dto.code,
+    );
+
+    const user = await this.usersService.findByEmail(email);
+    if (!user) {
+      throw new UnauthorizedException('User not found');
+    }
+
+    const payload = await this.buildVerifiedCompaniesPayload(user);
+    return {
+      ...payload,
+      verified: true,
+      twoFactorToken,
+    };
+  }
+
+  async resendTwoFactor(dto: ResendTwoFactorDto) {
+    return this.twoFactorService.resendChallenge(dto.tempToken);
+  }
+
+  private async isPasswordValid(
+    plain: string,
+    storedHash?: string | null,
+  ): Promise<boolean> {
+    const stored = storedHash || '';
+    if (!stored) {
+      return false;
+    }
+    const isBcryptHash = /^\$2[abxy]\$\d{2}\$/.test(stored);
+    if (isBcryptHash) {
+      return bcrypt.compare(plain, stored);
+    }
+    return plain === stored;
+  }
+
+  private async buildVerifiedCompaniesPayload(user: User) {
     const isSuperAdmin = user.memberships?.some(
       (m) =>
         m.status === 'ACTIVE' &&

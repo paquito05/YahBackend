@@ -8,6 +8,7 @@ import { WhatsappLog } from './entities/whatsapp-log.entity';
 import { OrderService } from './services/order.service';
 import { OrderDetailService } from './services/order-detail.service';
 import { PaymentService } from './services/payment.service';
+import { YapeGatewayService } from './services/yape-gateway.service';
 import { OrderController } from './controllers/order.controller';
 import { OrderDetailController } from './controllers/order-detail.controller';
 import { PaymentController } from './controllers/payment.controller';
@@ -26,7 +27,7 @@ import { CashierModule } from '../cashier/cashier.module';
     CashierModule
   ],
   controllers: [OrderController, OrderDetailController, PaymentController, WhatsappController],
-  providers: [OrderService, OrderDetailService, PaymentService, WhatsappService],
-  exports: [OrderService, OrderDetailService, PaymentService, WhatsappService],
+  providers: [OrderService, OrderDetailService, PaymentService, YapeGatewayService, WhatsappService],
+  exports: [OrderService, OrderDetailService, PaymentService, YapeGatewayService, WhatsappService],
 })
 export class SalesModule {}

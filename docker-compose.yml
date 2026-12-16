@@ -32,6 +32,8 @@ services:
       TZ: America/Lima
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - yah_data_net
 
   redis:
     image: redis:7
@@ -42,3 +44,10 @@ services:
 
 volumes:
   postgres_data:
+  backups_data:
+
+networks:
+  yah_edge_net:
+    driver: bridge
+  yah_data_net:
+    driver: bridge
